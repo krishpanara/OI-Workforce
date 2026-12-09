@@ -408,8 +408,8 @@ function BrandLogo({ name }: { name: string }) {
 const SHELL_NAV: [string, string][] = [['My OI', ICONS.myoi],['Command Centre', ICONS.grid],['Projects', ICONS.folder],['Work', ICONS.briefcase],['Documents', ICONS.file],['People', ICONS.people],['Meetings', ICONS.calendar],['Knowledge Bank', ICONS.book],['More', ICONS.more]];
 
 // Where "Complete and start" on the last step takes them: their new OI. Set at build time (it's baked into the page).
-const OI_APP_URL = process.env.NEXT_PUBLIC_OI_APP_URL || 'https://oiworkforce.hyphenlabs.ai/my-oi/new-design';
-// Signs the new account straight in: e.g. https://oiworkforce.hyphenlabs.ai/my-oi/new-design#username=…&password=…
+const OI_APP_URL = process.env.NEXT_PUBLIC_OI_APP_URL || 'https://hyphenconnect.oiworkforce.com/my-oi/new-design';
+// Signs the new account straight in: e.g. https://hyphenconnect.oiworkforce.com/my-oi/new-design#username=…&password=…
 // That app carries the #fragment to its login, signs in, comes back to this page and clears it from the address bar.
 // A #fragment never reaches any server or its logs. Without an account, the plain page.
 function oiAppLink(email: string, password: string): string {
