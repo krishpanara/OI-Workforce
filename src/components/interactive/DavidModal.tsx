@@ -6,6 +6,9 @@ import { registerAccount, type RegisterPayload, type RegisterResult } from '@/li
 import { fetchIndustryTypes, fetchRoleCatalog, type IndustryType } from '@/lib/hyphenCatalog';
 import { IMAGES } from '@/lib/images';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { ShellPage } from './ShellPages';
+import { buildShellData } from './shellData';
+import { answerFromData, suggestFromData } from './davidAnswers';
 
 type Currency = 'USD' | 'GBP' | 'EUR' | 'GHS';
 type ChatMsg = { id: number; from: 'david' | 'user'; text: string } | { id: number; from: 'thinking' };
@@ -26,7 +29,7 @@ const MOCK_BUSINESSES: Record<string, { name: string; desc: string; employees: s
   Hospitality: { name: 'Bluewater Hotels Group', desc: 'We operate a group of boutique hotels and guest services.', employees: '20 Management, 160 Staff', location: 'Mumbai, India', tagline: 'A fictional hotel group for us to play with.', stats: [['6','Hotels'],['180','Employees'],['Boutique','Stays'],['Guest','Services']] },
   'Professional Services': { name: 'Meridian Advisory Partners', desc: 'We provide strategic and financial advisory services to mid-market clients.', employees: '15 Partners & Management, 70 Staff', location: 'London, UK', tagline: 'A fictional advisory firm for us to play with.', stats: [['15','Partners'],['85','Employees'],['Mid-market','Clients'],['Strategy &','Finance']] },
   Education: { name: 'Crestview Academy Trust', desc: 'We run primary and secondary education across two campuses.', employees: '25 Management & Faculty, 180 Staff', location: 'Accra, Ghana', tagline: 'A fictional school trust for us to play with.', stats: [['2','Campuses'],['205','Employees'],['Primary','Education'],['Secondary','Education']] },
-  Mining: { name: 'Northstar Minerals Ltd', desc: 'We operate mineral extraction and processing sites across two regions.', employees: '30 Management, 420 Site Workers', location: 'Kumasi, Ghana', tagline: 'A fictional mining company for us to play with.', stats: [['2','Regions'],['450','Employees'],['Mineral','Extraction'],['On-site','Processing']] },
+  Mining: { name: 'Northstar Minerals Limited', desc: 'We operate mineral extraction and processing sites across two regions.', employees: '30 Management, 420 Site Workers', location: 'Kumasi, Ghana', tagline: 'A fictional mining company for us to play with.', stats: [['2','Regions'],['450','Employees'],['Mineral','Extraction'],['On-site','Processing']] },
 };
 const POSITION_OPTIONS = ['CEO','Finance Manager','Operations Manager','HR Manager','Sales Manager','Marketing Manager','Procurement Manager'];
 const POSITION_LABELS: Record<string, Record<string, string>> = {
@@ -459,6 +462,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const [apiIndustries, setApiIndustries] = useState<IndustryType[]>([]);
   const [apiRoles, setApiRoles] = useState<string[]>([]);
   const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>([]);
+  const [shellTab, setShellTab] = useState('My OI'); // step 5 sidebar: which section of the demo My OI is showing
   const [continueVisible, setContinueVisible] = useState(false);
   const [askLocked, setAskLocked] = useState(false);
   const [listening, setListening] = useState(false);
@@ -607,10 +611,16 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
 
   // ── Step 5: My OI demo ──
   function startChat() {
+    setShellTab('My OI');
     const name = sr.current.name && sr.current.name !== 'there' ? ', '+sr.current.name : '';
     const greeting = 'Good '+timeOfDay()+name+'. How can I help you today?';
     msgId.current++; setChatMsgs([{ id: msgId.current, from: 'david', text: greeting }]);
     speak(greeting); sr.current.chatCount = 0; setContinueVisible(false); setAskLocked(false);
+  }
+  // The demo organisation's data (step 5 sections and David's answers), from what the visitor chose.
+  function currentShellData() {
+    const b = sr.current.mockBusiness;
+    return buildShellData({ industry: sr.current.industry, org: b?.name || 'your organisation', location: b?.location || '', userName: [sr.current.name === 'there' ? '' : sr.current.name, sr.current.lastName].filter(Boolean).join(' '), userRole: sr.current.position ? posLabel(sr.current.industry, sr.current.position) : '' });
   }
   function sendChat(text: string) {
     const trimmed = text.trim(); if (!trimmed) return;
@@ -618,15 +628,17 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
     const uid = ++msgId.current; const thinkId = ++msgId.current;
     setChatMsgs(prev => [...prev, { id: uid, from: 'user', text: trimmed }, { id: thinkId, from: 'thinking' }]);
     const lower = trimmed.toLowerCase();
-    const main = RESPONSES.find(r => !sr.current.usedResponses.has(r.prompt) && r.trigger.some(t => looseMatch(t, lower)));
+    // First choice: an answer from the chosen organisation's own data; then the scripted demo replies.
+    const dataReply = answerFromData(trimmed, currentShellData());
+    const main = dataReply ? null : RESPONSES.find(r => !sr.current.usedResponses.has(r.prompt) && r.trigger.some(t => looseMatch(t, lower)));
     const fup = !main ? FOLLOWUPS.find(r => r.trigger.some(t => looseMatch(t, lower))) : null;
-    const match = main || fup;
+    const match = dataReply ? { reply: dataReply } : main || fup;
     if (main) sr.current.usedResponses.add(main.prompt);
     later(() => {
       if (!match) {
-        const fallback = "As this is a demo, I don't have that information right now, but let me share something else with you.";
+        const fallback = suggestFromData(currentShellData());
         setChatMsgs(prev => prev.filter(m => m.id !== thinkId).concat({ id: ++msgId.current, from: 'david', text: fallback }));
-        speak(fallback); later(startMoment, 1800); return;
+        speak(fallback); setContinueVisible(true); return;
       }
       sr.current.chatCount++;
       setChatMsgs(prev => prev.filter(m => m.id !== thinkId).concat({ id: ++msgId.current, from: 'david', text: match.reply }));
@@ -1048,13 +1060,25 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           <div className={'david-screen oi-chat-screen'+(sc('chat')?' active':'')} data-screen="chat">
             <div className="oi-chat-intro"><b>Let&rsquo;s play &mdash; Welcome to My OI.</b> You&rsquo;re now in the full My OI experience, using {biz?.name || 'your demo organisation'}.</div>
             <div className="oi-shell">
-              <aside className="oi-shell-side" aria-hidden="true">
+              <nav className="oi-shell-side" aria-label="My OI sections">
                 <img className="oi-shell-logo" src={IMAGES.logo} alt="" />
-                {SHELL_NAV.map(([label, icon], i) => <div key={label} className={'oi-shell-nav'+(i===0?' active':'')}><Ico d={icon} size={15} />{label}</div>)}
-              </aside>
-              <div className="oi-shell-main">
+                {SHELL_NAV.map(([label, icon]) => <button type="button" key={label} className={'oi-shell-nav'+(shellTab===label?' active':'')} aria-current={shellTab===label ? 'page' : undefined} onClick={() => setShellTab(label)}><Ico d={icon} size={15} />{label}</button>)}
+              </nav>
+              {shellTab !== 'My OI' && (
+                <div className="oi-shell-main">
+                  <div className="oi-shell-top">
+                    <label className="oi-shell-search"><Ico d={ICONS.search} size={14} /><input type="search" placeholder="Search or ask David about people, projects, meetings…" aria-label="Search or ask David" onKeyDown={e => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === 'Enter' && v) { (e.target as HTMLInputElement).value = ''; setShellTab('My OI'); sendChat(v); } }} /></label>
+                    <span className="oi-shell-ico"><Ico d={ICONS.bell} size={16} /></span>
+                    <span className="oi-shell-ico"><Ico d={ICONS.gear} size={16} /></span>
+                    <span className="oi-shell-me">{userInitials}</span>
+                  </div>
+                  <ShellPage tab={shellTab} data={currentShellData()} />
+                </div>
+              )}
+              {/* My OI stays mounted (hidden) while another section is open, so the chat and voice keep their state. */}
+              <div className="oi-shell-main" hidden={shellTab !== 'My OI'}>
                 <div className="oi-shell-top">
-                  <div className="oi-shell-search"><Ico d={ICONS.search} size={14} />Search across people, projects, meetings, emails&hellip;</div>
+                  <label className="oi-shell-search"><Ico d={ICONS.search} size={14} /><input type="search" placeholder="Search or ask David about people, projects, meetings…" aria-label="Search or ask David" onKeyDown={e => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === 'Enter' && v) { (e.target as HTMLInputElement).value = ''; setShellTab('My OI'); sendChat(v); } }} /></label>
                   <span className="oi-shell-ico"><Ico d={ICONS.bell} size={16} /></span>
                   <span className="oi-shell-ico"><Ico d={ICONS.gear} size={16} /></span>
                   <span className="oi-shell-me">{userInitials}</span>
@@ -1069,7 +1093,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   <div className="oi-david-brand">{biz?.name}</div>
                 </div>
                 <div className="oi-prompts">
-                  {quickPrompts.map(r => <button key={r.prompt} type="button" disabled={sr.current.usedResponses.has(r.prompt)} onClick={() => { setAskLocked(true); sendChat(r.prompt); }}>{r.prompt}</button>)}
+                  {quickPrompts.map(r => <button key={r.prompt} type="button" disabled={sr.current.usedResponses.has(r.prompt)} onClick={() => sendChat(r.prompt)}>{r.prompt}</button>)}
                 </div>
                 <div className="oi-chat-log" ref={chatLogRef}>
                   {chatMsgs.map(msg => msg.from==='thinking'
