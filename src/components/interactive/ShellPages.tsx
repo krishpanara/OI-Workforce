@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ShellData } from './shellData';
 
+
 const P = {
   alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
