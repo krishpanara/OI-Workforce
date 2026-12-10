@@ -10,12 +10,8 @@ import { ShellPage } from './ShellPages';
 import { buildShellData } from './shellData';
 import { answerFromData, suggestFromData } from './davidAnswers';
 
-type Currency = 'USD' | 'GBP' | 'EUR' | 'GHS';
 type ChatMsg = { id: number; from: 'david' | 'user'; text: string } | { id: number; from: 'thinking' };
 
-const CURRENCY_CONFIG: Record<Currency, { symbol: string; rate: number }> = {
-  USD: { symbol: '$', rate: 1.27 }, GBP: { symbol: '£', rate: 1 }, EUR: { symbol: '€', rate: 1.17 }, GHS: { symbol: '₵', rate: 15.5 },
-};
 const MOCK_BUSINESSES: Record<string, { name: string; desc: string; employees: string; location: string; tagline: string; stats: [string, string][] }> = {
   Banking: { name: 'Meridian Trust Bank', desc: 'We provide retail and commercial banking services across three branches.', employees: '40 Management, 180 Staff', location: 'London, UK', tagline: 'A fictional bank for us to play with.', stats: [['3','Branches'],['220','Employees'],['Retail &','Commercial'],['Fully','Regulated']] },
   FMCG: { name: 'Sunburst Consumer Goods', desc: 'We manufacture and distribute fast-moving consumer goods to retail partners nationwide.', employees: '25 Management, 210 Staff', location: 'Accra, Ghana', tagline: 'A fictional consumer goods company for us to play with.', stats: [['4','Product lines'],['235','Employees'],['Nationwide','Distribution'],['Retail','Partners']] },
@@ -40,7 +36,19 @@ const POSITION_LABELS: Record<string, Record<string, string>> = {
   Legal: { CEO: 'Managing Partner', 'Operations Manager': 'Practice Operations Manager', 'Sales Manager': 'Business Development Manager' },
   Insurance: { 'Sales Manager': 'Underwriting Manager' },
 };
-function posLabel(industry: string, pos: string) { return (POSITION_LABELS[industry] || {})[pos] || pos; }
+// "Employee" shows as a real job title for the chosen industry.
+const EMPLOYEE_TITLES: Record<string, string> = {
+  Restaurants: 'Head Chef', Banking: 'Customer Service Officer', Legal: 'Associate Solicitor', Healthcare: 'Staff Nurse',
+  Manufacturing: 'Production Technician', Construction: 'Site Engineer', FMCG: 'Sales Representative', Insurance: 'Claims Handler',
+  Retail: 'Store Associate', Hospitality: 'Guest Relations Executive', 'Professional Services': 'Consultant', Education: 'Teacher', Mining: 'Mine Engineer',
+};
+// Roles from the API that aren't offered, and extra ones always offered alongside the API's list.
+const HIDDEN_ROLES = new Set(['Viewer']);
+const EXTRA_ROLES = ['CEO', 'Operations Manager', 'Sales Manager'];
+function posLabel(industry: string, pos: string) {
+  if (pos === 'Employee' && EMPLOYEE_TITLES[industry]) return EMPLOYEE_TITLES[industry];
+  return (POSITION_LABELS[industry] || {})[pos] || pos;
+}
 
 const CONSULTANT_PHOTOS: Record<string, string> = {
   'Adwoa Mensah': IMAGES.avatarConsult1, 'James Whitfield': IMAGES.avatarConsult2, 'Kwame Asante': IMAGES.avatarConsult3,
@@ -75,8 +83,8 @@ const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
   { key: 'goals', multi: true, text: 'What are your main goals right now?', options: ['Grow revenue','Improve operational efficiency','Improve customer service','Reduce costs','Improve compliance and risk management',OTHER_OPTION] },
   { key: 'challenges', multi: true, text: 'What are your biggest challenges?', options: ['Finding information','Too many tools and systems','Manual and repetitive work','Slow decision-making','Team capacity and workload','Keeping knowledge when people leave',OTHER_OPTION] },
   { key: 'whoUses', multi: false, text: 'Who will be using OI?', options: ['Just me','A small team (1–10 people)','Multiple teams (11–50 people)','Most of the organisation (51–250 people)','Entire organisation (250+ people)','Not sure yet'] },
-  { key: 'tools', multi: true, text: 'What systems and tools do you currently use?', options: ['Microsoft 365','Google Workspace','Slack','Teams','Salesforce','HubSpot','Xero','SAP','Notion','Jira','Outlook','Microsoft Calendar','Teams Meetings','SharePoint','Gmail','Google Meet','Zoom','Dropbox','Workday','Odoo ERP','ERPNext','hyphenOne','OI Pro','IMAP / Custom',OTHER_OPTION,"We don't use many tools yet"] },
   { key: 'infoManagement', multi: true, text: 'How do you currently manage information?', options: ['Emails','Shared drives (e.g. OneDrive, Google Drive)','Documents and folders','CRM or business systems','Team chat (e.g. Teams, Slack, WhatsApp)','Individual files and spreadsheets',"Not sure / it's spread across multiple places"] },
+  { key: 'tools', multi: true, text: 'What systems and tools do you currently use?', options: ['Microsoft 365','Google Workspace','Slack','Teams','Salesforce','HubSpot','Xero','SAP','Notion','Jira','Outlook','Microsoft Calendar','Teams Meetings','SharePoint','Gmail','Google Meet','Zoom','Dropbox','Workday','Odoo ERP','ERPNext','hyphenOne','OI Pro','IMAP / Custom',OTHER_OPTION,"We don't use many tools yet"] },
   { key: 'workTypes', multi: true, text: 'What type of work would you like OI to help with?', options: ['Research and analysis','Meetings and follow-up','Document creation and management','Project and task management','Customer and stakeholder support','Data and reporting','Process improvement and automation','Compliance and risk',OTHER_OPTION] },
   { key: 'successLooks', multi: true, text: 'What does success look like for you?', options: ['Save time and reduce manual work','Improve decision-making','Increase productivity and capacity','Better customer experience','Reduce costs','Stronger compliance and governance',OTHER_OPTION] },
   { key: 'notes', freeText: true, text: 'Anything else I should know?', placeholder: "Is there anything you'd like to share about your organisation, plans or the challenges you're facing?" },
@@ -133,20 +141,13 @@ const BRIEF_CARDS: { icon: string; title: string; text: string }[] = [
   { icon: 'gear', title: 'Your Current Technology', text: 'Systems and tools identified.' },
   { icon: 'bolt', title: 'Where OI Could Work With You', text: 'Initial use cases and ideas.' },
 ];
+// Step 10: the benefits OI brings (no money figures).
+const OI_BENEFITS: { icon: string; title: string; text: string; points: string[] }[] = [
+  { icon: 'briefcase', title: 'Work taken off your plate', text: 'Routine work handled by OI, so your people focus on what matters.', points: ['Meeting notes and follow-ups', 'Reports and updates drafted', 'Requests answered in seconds'] },
+  { icon: 'bolt', title: 'New capability', text: 'Things your team never had time for, now done every day.', points: ['Research and analysis on demand', 'Insights across all departments', 'Knowledge kept when people leave'] },
+  { icon: 'chart', title: 'More done, faster', text: 'Quicker decisions and less time lost searching for information.', points: ['Answers from all your information', 'Everyone prepared for every meeting', 'Clear priorities and next steps'] },
+];
 const BRIEF_COLORS = ['#1D5FD4', '#D6558C', '#7C5CFC', '#2C8C8A', '#7C5CFC', '#27AE60', '#F2994A', '#1D5FD4'];
-const SEVEN_DAY_ITEMS: { icon: string; title: string; text: string }[] = [
-  { icon: 'book', title: 'Learn', text: 'Understand your organisation and help you achieve real results.' },
-  { icon: 'link', title: 'Connect', text: 'Bring together your people, your information and your tools' },
-  { icon: 'briefcase', title: 'Work', text: 'Complete tasks, support meetings and provide insights' },
-  { icon: 'chart', title: 'Measure', text: 'Track activity and identify what’s working' },
-  { icon: 'bolt', title: 'Prove', text: 'Show you the real value and what I’m capable of' },
-];
-const SEVEN_DAY_TODO = [
-  'Use OI as you would with a new team member',
-  'Give me access to the information and tools you want me to work with',
-  'Talk, chat or assign tasks whenever you need support',
-  'Review my updates and give feedback',
-];
 const EXPERIENCE_STATS: { icon: string; value: number; label: string; text: string }[] = [
   { icon: 'check', value: 28, label: 'Tasks completed', text: 'From meetings, emails and internal requests' },
   { icon: 'file', value: 42, label: 'Documents analysed', text: 'Reports, policies, emails and project files' },
@@ -154,12 +155,6 @@ const EXPERIENCE_STATS: { icon: string; value: number; label: string; text: stri
   { icon: 'calendar', value: 6, label: 'Meetings supported', text: 'Summaries, actions and follow-ups' },
   { icon: 'lightbulb', value: 12, label: 'Insights identified', text: 'Opportunities and recommendations' },
   { icon: 'gear', value: 4, label: 'Workflows improved', text: 'Automations and better processes' },
-];
-const OTHER_OUTCOMES = [
-  { title: 'Time released', text: '~100 hours/month' },
-  { title: 'Faster decisions', text: 'Improved data access' },
-  { title: 'Better knowledge', text: 'Connected active teams' },
-  { title: 'Better customer experience', text: 'Quicker, more relevant responses' },
 ];
 const WELCOME_CHECKLIST = ['Confirm your package','Set up your OI Consultants','Connect your tools and integrations','Align your workforce to your goals'];
 const WELCOME_TIMELINE = [
@@ -243,6 +238,12 @@ const FEATURED_INDUSTRIES: { key: string; label: string; photo: string }[] = [
   { key: 'Construction', label: 'Construction & Property', photo: '/images/industries/construction.jpg' },
 ];
 const INDUSTRY_PHOTOS: Record<string, string> = Object.fromEntries(FEATURED_INDUSTRIES.map(i => [i.key, i.photo]));
+// The other industries' photos: drop a file at this path and it shows in steps 3 and 5; until then the office photo shows.
+const MORE_INDUSTRY_PHOTOS: Record<string, string> = {
+  FMCG: '/images/industries/fmcg.jpg', Insurance: '/images/industries/insurance.jpg', Retail: '/images/industries/retail.jpg',
+  Hospitality: '/images/industries/hospitality.jpg', 'Professional Services': '/images/industries/professional-services.jpg',
+  Education: '/images/industries/education.jpg', Mining: '/images/industries/mining.jpg',
+};
 // Hyphen Labs industry slug → this file's industry key (demo company, departments, hooks…); an unknown slug uses its name and the Professional Services defaults.
 const INDUSTRY_BY_SLUG: Record<string, string> = {
   restaurants: 'Restaurants', banking_financial: 'Banking', legal_professional: 'Legal', healthcare: 'Healthcare', manufacturing: 'Manufacturing',
@@ -252,7 +253,7 @@ const INDUSTRY_BY_SLUG: Record<string, string> = {
 // Hyphen Labs catalog role → the demo position whose chat prompts it gets first.
 const PROMPTS_FOR_ROLE: Record<string, string> = {
   'Org Admin': 'CEO', 'Finance Officer': 'Finance Manager', 'HR Officer': 'HR Manager', Manager: 'Operations Manager',
-  'Department Head': 'Operations Manager', 'Team Lead': 'Operations Manager', 'Legal Officer': 'CEO',
+  'Department Head': 'Operations Manager', 'Team Lead': 'Operations Manager', 'Legal Officer': 'CEO', Employee: 'Operations Manager',
 };
 const OFFICE_PHOTO = '/images/industries/office.jpg';
 
@@ -408,7 +409,7 @@ function BrandLogo({ name }: { name: string }) {
   const parts = BRAND_PATHS[name]; if (!parts) return null;
   return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">{parts.map(([fill, d], i) => <path key={i} fill={fill} d={d} />)}</svg>;
 }
-const SHELL_NAV: [string, string][] = [['My OI', ICONS.myoi],['Command Centre', ICONS.grid],['Projects', ICONS.folder],['Work', ICONS.briefcase],['Documents', ICONS.file],['People', ICONS.people],['Meetings', ICONS.calendar],['Knowledge Bank', ICONS.book],['More', ICONS.more]];
+const SHELL_NAV: [string, string][] = [['My OI', ICONS.myoi],['Projects', ICONS.folder],['Work', ICONS.briefcase],['Documents', ICONS.file],['People', ICONS.people],['Meetings', ICONS.calendar],['Knowledge Bank', ICONS.book],['More', ICONS.more]];
 
 // Where "Complete and start" on the last step takes them: their new OI. Set at build time (it's baked into the page).
 const OI_APP_URL = process.env.NEXT_PUBLIC_OI_APP_URL || 'https://hyphenconnect.oiworkforce.com/my-oi/new-design';
@@ -420,9 +421,9 @@ function oiAppLink(email: string, password: string): string {
   return OI_APP_URL.split('#')[0] + '#' + new URLSearchParams({ username: email, password });
 }
 const STEP_LABELS = ['Meet','Play with','We create','Choose role','My OI (Demo)','Imagine if','Work together','Tell us','Quick questions','Your report','Welcome'];
-const TRANSIENT_SCREENS = new Set(['connecting', 'loading']);
+const TRANSIENT_SCREENS = new Set(['play-intro', 'connecting', 'loading']);
 const SCREEN_STEP: Record<string, number> = {
-  intro: 1, industry: 2, 'business-intro': 3, role: 4, connecting: 5, chat: 5, moment: 6, offer: 7, arrange: 7,
+  intro: 1, 'play-intro': 2, industry: 2, 'business-intro': 3, role: 4, connecting: 5, chat: 5, moment: 6, offer: 7, arrange: 7,
   company: 8, discovery: 9, report: 10, 'capacity-report': 10,
   welcome: 11,
 };
@@ -436,7 +437,6 @@ function answerText(a: Record<string, string | string[]>, k: string, fb: string,
 }
 function hasAnswer(a: Record<string, string | string[]>, k: string, v: string): boolean { return toArr(a[k]).includes(v); }
 function timeOfDay(): string { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; }
-function fmtMoney(gbp: number, cur: Currency): string { const c = CURRENCY_CONFIG[cur]; return c.symbol + Math.round(gbp * c.rate).toLocaleString(); }
 const STOPWORDS = new Set(['a','an','the','is','are','of','in','on','to','this','that','our','my','your','it','be','do']);
 function looseMatch(trigger: string, lower: string): boolean { return trigger.split(/\s+/).filter(w => w && !STOPWORDS.has(w)).every(w => lower.includes(w)); }
 function initialsOf(name: string): string { return name.split(/\s+/).filter(Boolean).map(x => x[0]).join('').slice(0,2).toUpperCase() || 'OI'; }
@@ -467,8 +467,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const [askLocked, setAskLocked] = useState(false);
   const [listening, setListening] = useState(false);
   const [micMessage, setMicMessage] = useState('');
-  const [connectingText, setConnectingText] = useState('Connecting you to a demonstration organisation…');
-  const [momentCount, setMomentCount] = useState(0);
+  const [, setMomentCount] = useState(0);
   const [invite, setInvite] = useState({ name: '', email: '', sent: false });
   const [company, setCompany] = useState({ company: '', website: '', email: '', industry: '', country: '', size: '', role: '', none: false });
   const [orgStage, setOrgStage] = useState<'form' | 'searching' | 'pick' | 'none' | 'found'>('form');
@@ -482,6 +481,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const [orgPick, setOrgPick] = useState<OrgResult | null>(null);
   // The organisation's real details (its website + web search) for the "I think I've found you" card; null with no company.
   const [orgProfile, setOrgProfile] = useState<OrgProfile | null>(null);
+  const [failedLogo, setFailedLogo] = useState(''); // a logo URL that wouldn't load
   const [orgPct, setOrgPct] = useState(0);
   const [discIdx, setDiscIdx] = useState(0);
   const [discSel, setDiscSel] = useState<string[]>([]);
@@ -489,7 +489,6 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const [loadingLine, setLoadingLine] = useState('');
   const [loadingPct, setLoadingPct] = useState(0);
   const [workforceSelection, setWorkforceSelection] = useState<string[]>([]);
-  const [currency] = useState<Currency>('USD');
   const [voiceGender, setVoiceGender] = useState('');
   const [avatarPhotoSel, setAvatarPhotoSel] = useState<string | null>(null);
   const [personalName, setPersonalName] = useState('');
@@ -504,6 +503,25 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const chatLogRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Step 10 is a long scroll: each later section (7-day experience, what happened, value report, workforce) waits
+  // hidden and plays its build-up animation when it scrolls into view, instead of all at once off-screen.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (screen !== 'report' || !body || typeof IntersectionObserver === 'undefined') return;
+    const parts = [...body.querySelectorAll<HTMLElement>('[data-screen="report"] .oi-report-part')];
+    parts.forEach(el => { el.classList.remove('oi-in'); el.classList.add('oi-wait'); });
+    // A section already in view when the step opens waits for the top of the page to finish first.
+    const opened = Date.now(); const pending: number[] = [];
+    const reveal = (el: Element) => { el.classList.add('oi-in'); el.classList.remove('oi-wait'); };
+    const io = new IntersectionObserver(entries => entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      const wait = Math.max(0, 3200 - (Date.now() - opened));
+      if (wait) pending.push(window.setTimeout(() => reveal(e.target), wait)); else reveal(e.target);
+    }), { root: body, threshold: 0.12 });
+    parts.forEach(el => io.observe(el));
+    return () => { io.disconnect(); pending.forEach(clearTimeout); parts.forEach(reveal); };
+  }, [screen]);
   const recogRef = useRef<SpeechRecognitionLike | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const msgId = useRef(0);
@@ -594,7 +612,9 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
     sr.current.email = signup.email.trim();
     sr.current.phone = signup.phone.trim();
     sr.current.password = genPassword();
-    nav('industry');
+    // A short welcome screen first, then the industry pictures (unless they've already jumped elsewhere).
+    nav('play-intro');
+    later(() => { if (screenRef.current === 'play-intro') nav('industry'); }, 5500);
   }
   function pickIndustry(ind: string) {
     setSelIndustry(ind);
@@ -603,10 +623,10 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   }
   function pickPosition(pos: string) {
     setSelRole(pos);
-    const biz = sr.current.mockBusiness!; sr.current.position = pos;
-    setConnectingText('Connecting you to ' + biz.name + ' as ' + posLabel(sr.current.industry, pos) + '…');
+    sr.current.position = pos;
+    // A short welcome screen (like the one before step 2), then My OI.
     later(() => nav('connecting'), 280);
-    later(() => { nav('chat'); startChat(); }, 1900);
+    later(() => { if (screenRef.current === 'connecting') { nav('chat'); startChat(); } }, 280 + 5500);
   }
 
   // ── Step 5: My OI demo ──
@@ -678,7 +698,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
     let idx = 0;
     function next() {
       if (idx >= MOMENT_LINES.length) return;
-      speak(MOMENT_LINES[idx].t); idx++; setMomentCount(idx);
+      speak(MOMENT_LINES[idx].t.replace('Copperleaf', sr.current.mockBusiness?.name.split(' ')[0] || 'your organisation')); idx++; setMomentCount(idx);
       later(next, 1900);
     }
     later(next, 300);
@@ -902,10 +922,6 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   }
   function startPersonalise() { setVoiceGender(''); setAvatarPhotoSel(null); setPersonalName(''); setPersonalStyle(''); setShowAvatarSection(false); nav('personalise'); }
 
-  const totalHuman = workforceSelection.reduce((s,n) => { const p=WORKFORCE_LIBRARY[n]; return s+(p?Math.round(p.benchmark/12):0); }, 0);
-  const replacementValue = totalHuman*12;
-  const capabilityValue = Math.round(replacementValue*1.5);
-  const productiveValue = Math.round(replacementValue*1.8);
 
   const biz = sr.current.mockBusiness;
   const currentDiscQ = sr.current.activeQuestions[discIdx];
@@ -913,9 +929,18 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const futureOrgName = sr.current.name && sr.current.name !== 'there' ? sr.current.name + '’s future organisation' : 'Your future organisation';
   // Step 2 from the API: industries with a photo are the tiles, the rest sit behind "More industries". Built-in lists until it loads.
   const apiIndustry = (i: IndustryType) => ({ key: INDUSTRY_BY_SLUG[i.slug] || i.name, label: i.name, photo: i.imageUrl || '' });
+  // The chosen industry's photo (the API's own picture first), with the office photo underneath in case it's missing.
+  const industryPhotoCss = (ind: string) => {
+    const api = apiIndustries.find(i => (INDUSTRY_BY_SLUG[i.slug] || i.name) === ind && i.imageUrl)?.imageUrl;
+    const photo = api || INDUSTRY_PHOTOS[ind] || MORE_INDUSTRY_PHOTOS[ind];
+    return (photo ? 'url("' + photo + '"), ' : '') + 'url("' + OFFICE_PHOTO + '")';
+  };
   const industryTiles = apiIndustries.length ? apiIndustries.filter(i => i.imageUrl).map(apiIndustry) : FEATURED_INDUSTRIES;
   const moreIndustries = apiIndustries.length ? apiIndustries.filter(i => !i.imageUrl).map(apiIndustry) : Object.keys(INDUSTRY_ICONS).filter(k => !INDUSTRY_PHOTOS[k]).map(k => ({ key: k, label: k, photo: '' }));
-  const roleOptions = apiRoles.length ? apiRoles : POSITION_OPTIONS;
+  const roleOptions = apiRoles.length
+    ? [...apiRoles.filter(r => !HIDDEN_ROLES.has(r)), ...EXTRA_ROLES.filter(r => !apiRoles.includes(r))]
+        .sort((a, b) => posLabel(sr.current.industry, a).localeCompare(posLabel(sr.current.industry, b)))
+    : POSITION_OPTIONS;
   const promptRole = PROMPTS_FOR_ROLE[sr.current.position] || sr.current.position;
   const quickPrompts = [...RESPONSES.filter(r => r.roles.includes(promptRole)), ...RESPONSES.filter(r => !r.roles.includes(promptRole))].slice(0,4);
   const stepNum = SCREEN_STEP[screen] || STEP_LABELS.length;
@@ -939,7 +964,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   return (
     // Only the × closes it: a stray click outside or Esc would throw away everything filled in so far.
     <div className="david-modal open" role="dialog" aria-modal="true" aria-label="Meet your Personal OI">
-      <div className={'david-panel oi-panel'+(slideDir === 'back' ? ' oi-slide-back' : '')+(stepNum === 5 ? ' oi-step5' : '')+(screen === 'chat' ? ' oi-fixed-h' : '')}>
+      <div className={'david-panel oi-panel'+(slideDir === 'back' ? ' oi-slide-back' : '')+(stepNum === 5 && screen !== 'connecting' ? ' oi-step5' : '')+(screen === 'moment' ? ' oi-wide6' : '')+(screen === 'offer' ? ' oi-wide7' : '')+(screen === 'chat' ? ' oi-fixed-h' : '')}>
         <button className="david-close" onClick={onClose} aria-label="Close">&times;</button>
         <div className="david-topbar">
           {canGoBack && <button type="button" className="oi-top-back" onClick={headerBack} aria-label="Back" title="Back"><Ico d={ICONS.back} size={15} sw={2.2} /></button>}
@@ -972,18 +997,27 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
               <div className="oi-meet-glow"></div>
               <img className="oi-meet-photo" src={PERSONAL_OI_PHOTO} alt="Your Personal OI" />
               <h3>Hi, I&rsquo;m your Personal OI.</h3>
+              <p className="oi-meet-tag">Your Organisational Intelligence partner &mdash; I learn how your organisation works and help your team get more done.</p>
               <p>Great to meet you.<br />Let&rsquo;s explore what I can do together.</p>
               <p className="oi-meet-ask">Let&rsquo;s get you set up.</p>
               <form className="oi-meet-form" onSubmit={e => { e.preventDefault(); submitSignup(); }}>
                 <div className="oi-meet-form-row">
-                  <input type="text" placeholder="First name" maxLength={30} value={signup.firstName} onChange={e => setSignup(s => ({ ...s, firstName: e.target.value }))} required autoFocus aria-label="First name" />
-                  <input type="text" placeholder="Last name" maxLength={30} value={signup.lastName} onChange={e => setSignup(s => ({ ...s, lastName: e.target.value }))} required aria-label="Last name" />
+                  <input type="text" placeholder="First name" maxLength={30} value={signup.firstName} autoCapitalize="words" onChange={e => { const v = e.target.value; setSignup(s => ({ ...s, firstName: v.charAt(0).toUpperCase() + v.slice(1) })); }} required autoFocus aria-label="First name" />
+                  <input type="text" placeholder="Last name" maxLength={30} value={signup.lastName} autoCapitalize="words" onChange={e => { const v = e.target.value; setSignup(s => ({ ...s, lastName: v.charAt(0).toUpperCase() + v.slice(1) })); }} required aria-label="Last name" />
                 </div>
                 <input type="email" placeholder="Email" value={signup.email} onChange={e => setSignup(s => ({ ...s, email: e.target.value }))} required aria-label="Email" />
                 <input type="tel" placeholder="Phone number (optional)" value={signup.phone} onChange={e => setSignup(s => ({ ...s, phone: e.target.value }))} aria-label="Phone number" />
                 <button type="submit" className="oi-btn oi-btn-white oi-btn-block" disabled={!signup.firstName.trim() || !signup.lastName.trim() || !signup.email.trim()}>Continue <Ico d={ICONS.arrow} size={16} sw={2} /></button>
               </form>
               <p className="oi-meet-small">I&rsquo;ll generate a secure password for you automatically &mdash; no need to create one.</p>
+            </div>
+          </div>
+
+          {/* 2a · Let's play: a short welcome before the industry pictures */}
+          <div className={'david-screen oi-screen oi-center'+(sc('play-intro')?' active':'')} data-screen="play-intro">
+            <div className="oi-play-intro">
+              <h3>Let&rsquo;s play, {sr.current.name || 'there'}.</h3>
+              <p>I&rsquo;ll build you a realistic organisation, so you can see exactly how I&rsquo;d work alongside you.</p>
             </div>
           </div>
 
@@ -1015,12 +1049,11 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           {/* 3 · We create */}
           <div className={'david-screen oi-screen'+(sc('business-intro')?' active':'')} data-screen="business-intro">
             <div className="oi-head">
-              <h3>We create</h3>
               <p>I&rsquo;ve created a fictional organisation for us to play with.</p>
             </div>
             {biz && (
               <div className="oi-biz-card">
-                <div className="oi-biz-photo" style={{ backgroundImage: 'url('+(INDUSTRY_PHOTOS[sr.current.industry] || OFFICE_PHOTO)+')' }}></div>
+                <div className="oi-biz-photo" style={{ backgroundImage: industryPhotoCss(sr.current.industry) }}></div>
                 <div className="oi-biz-title">
                   <span className="oi-biz-icon"><Ico d={INDUSTRY_ICONS[sr.current.industry] || ICONS.store} size={26} /></span>
                   <div><strong>{biz.name}</strong><span>{biz.tagline}</span></div>
@@ -1042,7 +1075,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           <div className={'david-screen oi-screen'+(sc('role')?' active':'')} data-screen="role">
             <div className="oi-head">
               <h3>Choose role</h3>
-              <p>What role would you like to take at {biz?.name || 'your demo organisation'}?</p>
+              <p>What role would you like to take at {biz?.name ? <strong className="oi-org-name">{biz.name}</strong> : 'your demo organisation'}?</p>
             </div>
             <div className="oi-role-grid">
               {roleOptions.map(pos => (
@@ -1053,7 +1086,10 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
 
           {/* 5 · connecting */}
           <div className={'david-screen oi-screen oi-center'+(sc('connecting')?' active':'')} data-screen="connecting">
-            <div className="david-connecting"><div className="david-spinner"></div><p>{connectingText}</p></div>
+            <div className="oi-play-intro">
+              <h3>Let&rsquo;s play &mdash; Welcome to My OI.</h3>
+              <p>You&rsquo;re now in the full My OI experience, using <strong>{biz?.name || 'your demo organisation'}</strong>.</p>
+            </div>
           </div>
 
           {/* 5 · My OI (Demo) */}
@@ -1083,7 +1119,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   <span className="oi-shell-ico"><Ico d={ICONS.gear} size={16} /></span>
                   <span className="oi-shell-me">{userInitials}</span>
                 </div>
-                <div className="oi-david-card" style={{ backgroundImage: 'linear-gradient(100deg, rgba(11,30,63,.94) 0%, rgba(17,32,58,.8) 45%, rgba(17,32,58,.25) 100%), url('+(INDUSTRY_PHOTOS[sr.current.industry] || OFFICE_PHOTO)+')' }}>
+                <div className="oi-david-card" style={{ backgroundImage: 'linear-gradient(100deg, rgba(11,30,63,.92) 0%, rgba(11,30,63,.7) 32%, rgba(11,30,63,.15) 62%, rgba(11,30,63,.35) 100%), '+industryPhotoCss(sr.current.industry) }}>
                   <img src={DAVID_PHOTO} alt="David, your Executive OI" />
                   <div className="oi-david-text">
                     <strong>David <span className="oi-online"><i></i>Online</span></strong>
@@ -1122,10 +1158,10 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
               <div className="oi-head" style={{ marginBottom:16 }}><h3>Imagine&hellip;</h3><p>Now picture this working for your organisation.</p></div>
               <div className="oi-imagine-body">
                 <div className="oi-imagine-lines">
-                  {MOMENT_LINES.slice(0, momentCount).map((l,i) => <p key={i} className={'oi-line '+l.cls}>{l.t}</p>)}
+                  {MOMENT_LINES.map((l,i) => <p key={i} className={'oi-line '+l.cls}>{l.t.replace('Copperleaf', biz?.name.split(' ')[0] || 'your organisation')}</p>)}
                 </div>
               </div>
-              <div className="oi-feature-photo" style={{ backgroundImage: 'linear-gradient(100deg, rgba(0,27,92,.88) 0%, rgba(0,27,92,.55) 48%, rgba(0,27,92,.15) 100%), url('+(INDUSTRY_PHOTOS[sr.current.industry] || OFFICE_PHOTO)+')' }}>
+              <div className="oi-feature-photo" style={{ backgroundImage: 'linear-gradient(100deg, rgba(0,27,92,.88) 0%, rgba(0,27,92,.55) 48%, rgba(0,27,92,.15) 100%), '+industryPhotoCss(sr.current.industry) }}>
                 <div className="oi-feature-rows">
                   {MOMENT_FEATURES.map(f => (
                     <div key={f.title} className="oi-feature-row"><span className="oi-feature-icon"><Ico d={ICONS[f.icon as keyof typeof ICONS]} size={18} /></span><div><strong>{f.title}</strong><span>{f.text}</span></div></div>
@@ -1133,7 +1169,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                 </div>
                 <div className="oi-infinity-banner"><span className="oi-feature-icon"><Ico d={ICONS.infinity} size={22} /></span><p>A workforce that understands your organisation, uses your knowledge and helps your people do more of what matters.</p></div>
               </div>
-              <div className={'oi-imagine-actions'+(momentCount >= MOMENT_LINES.length ? ' show' : '')} style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', gap:10 }}>
+              <div className="oi-imagine-actions show" style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', gap:10 }}>
                 <button type="button" className="oi-btn oi-btn-blue" onClick={() => nav('offer')}>Show me what this could look like for my organisation <Ico d={ICONS.arrow} size={16} sw={2} /></button>
               </div>
             </div>
@@ -1144,7 +1180,8 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
             <div className="oi-card oi-narrow">
               <h3 className="oi-card-title" style={{ textAlign:'center' }}>Would you like me to come and work with you?</h3>
               <p className="oi-card-sub" style={{ textAlign:'center' }}>First, let me get to know your organisation.</p>
-              <p className="oi-offer-intro">I can quickly research your organisation, ask you a few short questions and show you what I understand. You&rsquo;ll get a personalised Operational Intelligence Brief that you can review, download and even share with your team. If you like what you see, you can then invite me to work with you for the next 7 days &mdash; <strong>FREE</strong> &mdash; so I can show you what I can actually do for you.</p>
+              <p className="oi-offer-intro">I&rsquo;ll research your organisation, ask a few short questions and show you what I understand in a personalised Operational Intelligence Brief you can download and share.</p>
+              <p className="oi-offer-intro">If you like what you see, you can then invite me to work with you for the next 7 days &mdash; <strong>FREE</strong> &mdash; so I can show you what I can actually do for you.</p>
               <div className="oi-howitworks">
                 <div className="oi-howitworks-title">Here&rsquo;s how it works</div>
                 {HOW_IT_WORKS.map((s,i) => (
@@ -1246,7 +1283,12 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                 {/* Only what was really found on the organisation's website or the web; anything unknown is left out, never guessed. */}
                 <div className="oi-found-card">
                   <div className="oi-found-photo-col">
-                    <div className="oi-found-photo" style={{ backgroundImage: (orgProfile?.image ? 'url("'+orgProfile.image+'"), ' : '')+'url("'+(INDUSTRY_PHOTOS[company.industry || sr.current.industry] || OFFICE_PHOTO)+'")' }}></div>{/* the site's own image, over a stock photo in case it fails to load */}
+                    {/* The organisation's own logo from its website; its initials if it has none (or it won't load). */}
+                    <div className="oi-found-logo">
+                      {orgProfile?.logo && orgProfile.logo !== failedLogo
+                        ? <img src={orgProfile.logo} alt={(orgProfile.name || futureOrgName) + ' logo'} referrerPolicy="no-referrer" onError={() => setFailedLogo(orgProfile.logo)} />
+                        : <b>{initialsOf(orgProfile?.name || futureOrgName)}</b>}
+                    </div>
                     <span>{(orgProfile?.name || futureOrgName).toUpperCase()}</span>
                   </div>
                   <div className="oi-found-info">
@@ -1278,7 +1320,8 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           {/* 9 · Whilst I'm getting to know your company */}
           <div className={'david-screen oi-screen'+(sc('discovery')?' active':'')} data-screen="discovery">
             {currentDiscQ && (
-              <div className="oi-card oi-narrow" key={discIdx}>
+              // Re-mounts per question so each one animates in; options come one by one (quicker steps when there are many).
+              <div className="oi-card oi-narrow" key={discIdx} style={{ '--oi-n': currentDiscQ.freeText ? 1 : currentDiscQ.options.length, '--oi-step': currentDiscQ.freeText ? '0s' : currentDiscQ.options.length > 12 ? '.06s' : '.14s' } as CSSProperties}>
                 {discIdx === 0 && <p className="oi-q-intro">Whilst I&rsquo;m getting to know your company, let me ask you&hellip;</p>}
                 <div className="oi-q-row">
                   <div className="oi-q-bubble">
@@ -1294,10 +1337,10 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   </div>
                 ) : currentDiscQ.key === 'tools' ? (<>
                   <div className="oi-opt-grid oi-opt-grid-icons">
-                    {currentDiscQ.options.filter(o => o!==OTHER_OPTION && o!=="We don't use many tools yet").map(opt => {
+                    {currentDiscQ.options.filter(o => o!==OTHER_OPTION && o!=="We don't use many tools yet").map((opt, i) => {
                       const on = discSel.includes(opt);
                       return (
-                        <button key={opt} type="button" className={'oi-opt oi-opt-icon-btn'+(on?' selected':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
+                        <button key={opt} type="button" style={{ '--oi-i': i } as CSSProperties} className={'oi-opt oi-opt-icon-btn'+(on?' selected':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
                           {on ? <span className="oi-opt-check"><Ico d={ICONS.check} size={13} sw={3} /></span> : <span className="oi-opt-logo"><BrandLogo name={opt} /></span>}
                           <span>{opt}</span>
                         </button>
@@ -1305,10 +1348,10 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                     })}
                   </div>
                   <div className="oi-opt-grid">
-                    {[OTHER_OPTION, "We don't use many tools yet"].map(opt => {
+                    {[OTHER_OPTION, "We don't use many tools yet"].map((opt, i) => {
                       const on = discSel.includes(opt);
                       return (
-                        <button key={opt} type="button" className={'oi-opt wide'+(on?' selected':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
+                        <button key={opt} type="button" style={{ '--oi-i': currentDiscQ.options.length - 2 + i } as CSSProperties} className={'oi-opt wide'+(on?' selected':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
                           {on ? <span className="oi-opt-check"><Ico d={ICONS.check} size={13} sw={3} /></span> : <span className="oi-opt-icon"><Ico d={TOOL_ICONS[opt]} size={20} /></span>}
                           <span>{opt}</span>
                         </button>
@@ -1318,12 +1361,12 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   {discSel.includes(OTHER_OPTION) && <input className="oi-other-input" type="text" placeholder="Tell me more…" value={otherText} onChange={e => setOtherText(e.target.value)} autoFocus />}
                 </>) : (<>
                   <div className={'oi-opt-grid'+(currentDiscQ.key==='whoUses'?' oi-opt-grid-photo':'')}>
-                    {currentDiscQ.options.map(opt => {
+                    {currentDiscQ.options.map((opt, i) => {
                       const on = discSel.includes(opt);
                       const photos = currentDiscQ.key === 'whoUses' ? WHOUSES_PHOTOS[opt] : undefined;
                       const icon = currentDiscQ.key === 'goals' ? GOALS_ICONS[opt] : QUESTION_ICONS[opt] || '';
                       return (
-                        <button key={opt} type="button" className={'oi-opt'+(on?' selected':'')+(opt===OTHER_OPTION?' wide':'')+(photos?' oi-opt-photo-btn':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
+                        <button key={opt} type="button" style={{ '--oi-i': i } as CSSProperties} className={'oi-opt'+(on?' selected':'')+(opt===OTHER_OPTION?' wide':'')+(photos?' oi-opt-photo-btn':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
                           {on ? <span className="oi-opt-check"><Ico d={ICONS.check} size={13} sw={3} /></span>
                             : photos ? <span className={'oi-opt-photos n'+photos.length}>{photos.map(p => <span key={p} className="oi-opt-photo" style={{ backgroundImage:'url('+p+')' }}></span>)}</span>
                             : currentDiscQ.key === 'whoUses' ? <span className="oi-opt-icon"><Ico d={ICONS.people} size={20} /></span>
@@ -1335,7 +1378,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   </div>
                   {discSel.includes(OTHER_OPTION) && <input className="oi-other-input" type="text" placeholder="Tell me more…" value={otherText} onChange={e => setOtherText(e.target.value)} autoFocus />}
                 </>)}
-                <div style={{ display:'flex', gap:10, marginTop:14 }}>
+                <div className="oi-q-actions" style={{ display:'flex', gap:10, marginTop:14 }}>
                   <button type="button" className="oi-btn oi-btn-blue" style={{ flex:1 }} disabled={!currentDiscQ.freeText && (discSel.length===0 || discNeedsOther)} onClick={confirmDisc}>{discIdx === sr.current.activeQuestions.length-1 ? 'Continue' : 'Next'} <Ico d={ICONS.arrow} size={16} sw={2} /></button>
                 </div>
               </div>
@@ -1358,7 +1401,9 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                     <p>I&rsquo;ve combined what you told me with publicly available information to create an initial Operational Intelligence Brief about your organisation.</p>
                     <p>You can review it below.</p>
                   </div>
-                  <div className="oi-brief-photo" style={{ backgroundImage: 'url('+(INDUSTRY_PHOTOS[crData.industry] || OFFICE_PHOTO)+')' }}>
+                  {/* The organisation found in step 8: its website's own picture (industry photo underneath in case it won't load) and its logo. */}
+                  <div className="oi-brief-photo" style={{ backgroundImage: (orgProfile?.image ? 'url("'+orgProfile.image+'"), ' : '')+industryPhotoCss(crData.industry) }}>
+                    {orgProfile?.logo && orgProfile.logo !== failedLogo && <span className="oi-brief-logo"><img src={orgProfile.logo} alt={crData.company+' logo'} referrerPolicy="no-referrer" onError={() => setFailedLogo(orgProfile.logo)} /></span>}
                     <span>{crData.company}</span>
                     <em>{crData.industry} &middot; {crData.country}{company.size ? ' · '+company.size+' people' : ''}</em>
                   </div>
@@ -1372,30 +1417,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                     </div>
                   ))}
                 </div>
-                {/* Steps 11–14 now live inside step 10, one after another in the scroll. */}
-                <section className="oi-report-part" data-screen="7day-start">
-                  <div className="oi-card">
-                    <h3 className="oi-card-title">Your 7-Day OI Experience Starts Now</h3>
-                    <p className="oi-7d-intro">Great! I now understand your organisation, and I&rsquo;m ready to start working with you.</p>
-                    <div className="oi-day-badge"><strong>Day 1 of 7 &middot; 7-Day OI Experience</strong><span>{sevenDayRange()}</span></div>
-                    <p className="oi-7d-note">We&rsquo;re just getting started. I&rsquo;ll keep you updated as we go.</p>
-                    <div className="oi-howitworks">
-                      <div className="oi-howitworks-title">What I&rsquo;ll be doing over the next 7 days</div>
-                      <div className="oi-sevenday-grid">
-                        {SEVEN_DAY_ITEMS.map((it,i) => (
-                          <div key={it.title} className="oi-sevenday-item"><span className="oi-feature-icon" style={{ background:BRIEF_COLORS[i % BRIEF_COLORS.length], color:'#fff' }}><Ico d={ICONS[it.icon as keyof typeof ICONS]} size={18} /></span><strong>{it.title}</strong><span>{it.text}</span></div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="oi-howitworks">
-                      <div className="oi-howitworks-title">What you need to do</div>
-                      <ul className="oi-check-list">
-                        {SEVEN_DAY_TODO.map((t,i) => <li key={t}><CheckDot i={i} />{t}</li>)}
-                      </ul>
-                    </div>
-                  </div>
-                </section>
-
+                {/* The later sections live inside step 10, one after another in the scroll. */}
                 <section className="oi-report-part" data-screen="what-happened">
                   <div className="oi-card">
                     <h3 className="oi-card-title">What happened during your 7-day Experience?</h3>
@@ -1410,28 +1432,19 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   </div>
                 </section>
 
-                <section className="oi-report-part" data-screen="value-report">
+                <section className="oi-report-part" data-screen="benefits">
                   <div className="oi-card">
-                    <h3 className="oi-card-title">Your OI Value Report</h3>
-                    <p className="oi-vr-intro">Here&rsquo;s what I&rsquo;ve learned, what I&rsquo;ve done and the value I can bring.</p>
-                    <div className="oi-badge-row">
-                      <span className="oi-badge pink"><Ico d={ICONS.store} size={14} /> Spend less</span>
-                      <span className="oi-badge blue"><Ico d={ICONS.bolt} size={14} /> Do more</span>
-                      <span className="oi-badge green"><Ico d={ICONS.check} size={14} /> Work better</span>
-                    </div>
-                    <div className="oi-howitworks">
-                      <div className="oi-howitworks-title">Potential and demonstrated value</div>
-                      <div className="oi-value-grid">
-                        <div className="oi-value-card"><strong>{fmtMoney(replacementValue, currency)}</strong><span>Replacement Value</span><em>Estimated annual value</em></div>
-                        <div className="oi-value-card"><strong>{fmtMoney(capabilityValue, currency)}</strong><span>Capability Value</span><em>Estimated annual value</em></div>
-                        <div className="oi-value-card"><strong>{fmtMoney(productiveValue, currency)}</strong><span>Productive Value</span><em>Estimated annual value</em></div>
-                      </div>
-                    </div>
-                    <div className="oi-howitworks">
-                      <div className="oi-howitworks-title">Other key outcomes</div>
-                      <div className="oi-outcome-grid">
-                        {OTHER_OUTCOMES.map((o,i) => <div key={o.title} className="oi-outcome-item"><CheckDot i={i} /><div><strong>{o.title}</strong><span>{o.text}</span></div></div>)}
-                      </div>
+                    <h3 className="oi-card-title">The benefits for your organisation</h3>
+                    <p className="oi-wh-intro">Here&rsquo;s where OI is already making a difference, and where it can take you next.</p>
+                    <div className="oi-value-grid">
+                      {OI_BENEFITS.map((b, i) => (
+                        <div key={b.title} className="oi-value-card oi-benefit-card">
+                          <span className="oi-feature-icon" style={{ background:BRIEF_COLORS[i % BRIEF_COLORS.length], color:'#fff' }}><Ico d={ICONS[b.icon as keyof typeof ICONS]} size={18} /></span>
+                          <span>{b.title}</span>
+                          <em>{b.text}</em>
+                          <ul>{b.points.map(pt => <li key={pt}>{pt}</li>)}</ul>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </section>

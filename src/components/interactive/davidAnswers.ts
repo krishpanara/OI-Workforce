@@ -17,6 +17,11 @@ export function answerFromData(question: string, d: ShellData): string | null {
   const upcoming = d.meetings.filter(m => !m.past);
   const when = d.meetingsTomorrow ? 'tomorrow' : 'today';
 
+  // Greetings and small talk ("Hey David", "how are you", "thanks"). Voice often hears David as "devid" etc.
+  // A greeting with a real question after it ("hey David, what meetings do I have") falls through to the data answers.
+  const chat = smallTalk(q, d, open.length, atRisk.length, d.meetings.length, when);
+  if (chat) return chat;
+
   // A department by name: "what does kitchen operations do", "who runs compliance".
   const asksDept = has(q, ' do ', ' does ', 'department', ' team', 'head', 'who runs', 'who leads', 'tell me about', 'what is');
   const dept = p?.departments.find(x => q.includes(x.name.toLowerCase()) || (asksDept && q.includes(' ' + x.name.toLowerCase().split(' ')[0] + ' ') && x.name.split(' ')[0].length > 3));
@@ -84,6 +89,34 @@ export function answerFromData(question: string, d: ShellData): string | null {
   if (p && has(q, 'about', 'who are we', 'what do we do', 'company', 'business', d.org.toLowerCase().split(' ')[0])) {
     return p.summary.replace(/^A /, d.org + ' is a ').replace(/^An /, d.org + ' is an ') + ' We have ' + p.departments.length + ' departments, from ' + p.departments[0].name + ' to ' + p.departments[p.departments.length - 1].name + '.';
   }
+  return null;
+}
+
+const NAME = '(?:david|devid|davide|davit|dave|daveed|oi|personal oi)';
+const GREET = new RegExp('^ (?:(?:hey|hi|hello|hiya|yo|ok|okay|good (?:morning|afternoon|evening)|morning|evening|there|so) )*(?:' + NAME + ' )?', 'g');
+function smallTalk(q: string, d: ShellData, openCount: number, riskCount: number, meetCount: number, when: string): string | null {
+  const greeted = /^ (?:hey|hi|hello|hiya|yo|good (?:morning|afternoon|evening)|morning|evening) /.test(q);
+  const rest = (' ' + q.replace(GREET, '').replace(new RegExp(' ' + NAME + ' $'), ' ').trim() + ' ').replace(/^ +$/, ' ');
+  const nm = d.you.name && d.you.name !== 'You' ? d.you.name.split(' ')[0] : '';
+  const hello = (nm ? 'Hi ' + nm : 'Hi') + '! ';
+  const nudge = 'You’ve ' + meetCount + ' meeting' + (meetCount === 1 ? '' : 's') + ' ' + when + ', ' + openCount + ' open actions' + (riskCount ? ' and ' + riskCount + ' project' + (riskCount === 1 ? '' : 's') + ' needing attention' : '') + ' at ' + d.org + '. Where would you like to start?';
+  const only = (...ps: string[]) => ps.some(x => rest === ' ' + x + ' ');
+  if (rest === ' ' && (greeted || /^ (?:ok|okay|so) /.test(q) || new RegExp('^ ' + NAME + ' $').test(q)))
+    return (greeted || !/^ (?:ok|okay|so) /.test(q) ? hello + 'I’m here and ready to help. ' : 'Great. ') + nudge;
+  if (has(rest, 'how are you', 'how r you', 'how are things', 'how is it going', 'how’s it going', 'hows it going', 'how you doing'))
+    return 'I’m doing well, thanks for asking' + (nm ? ', ' + nm : '') + '! ' + nudge;
+  if (has(rest, 'who are you', 'what are you', 'your name', 'introduce yourself', 'who is this', 'who am i talking'))
+    return 'I’m David, your Personal OI at ' + d.org + '. I know how the organisation works — its projects, meetings, documents, people and departments — and I help you get things done. Ask me anything about ' + d.org + '.';
+  if (has(rest, 'what can you do', 'what do you do', 'what should i ask', 'what can i ask') || only('help', 'help me', 'can you help', 'can you help me', 'how can you help', 'how can you help me', 'i need help'))
+    return 'I can brief you on ' + d.org + '’s risks, open actions and projects, summarise ' + when + '’s meetings, find documents, tell you who does what in each department, and draft reports or next steps. Try “What are our biggest risks?” or “Who is in my team?”';
+  if (has(rest, 'thank', 'thanks', 'cheers', 'great job', 'well done', 'nice one', 'awesome', 'perfect'))
+    return 'You’re welcome' + (nm ? ', ' + nm : '') + '! Anything else you’d like to know about ' + d.org + '?';
+  if (only('bye', 'goodbye', 'see you', 'see you later', 'good night', 'that s all', 'that’s all', 'thats all'))
+    return 'Anytime' + (nm ? ', ' + nm : '') + '. I’ll keep an eye on ' + d.org + ' and flag anything that needs you.';
+  if (only('ok', 'okay', 'cool', 'got it', 'nice', 'great', 'alright', 'all right', 'fine', 'good'))
+    return 'Great. ' + nudge;
+  if (only('are you there', 'can you hear me', 'you there', 'testing', 'test'))
+    return 'Yes, I can hear you' + (nm ? ', ' + nm : '') + '. ' + nudge;
   return null;
 }
 

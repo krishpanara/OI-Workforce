@@ -31,5 +31,5 @@ export async function lookupOrgProfile(website: string, name: string, country: s
   const data = await getJson<{ profile?: OrgProfile }>('/api/org/details', params, d => !!d.profile?.sources.length);
   if (data?.profile) return data.profile;
   const host = website.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '');
-  return { name: name || host, website, host, category: '', address: '', phone: '', email: '', description: '', image: '', socials: {}, sources: [] };
+  return { name: name || host, website, host, category: '', address: '', phone: '', email: '', description: '', image: '', logo: '', socials: {}, sources: [] };
 }

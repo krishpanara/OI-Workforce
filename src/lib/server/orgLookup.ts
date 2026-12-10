@@ -9,7 +9,7 @@
 export type OrgResult = { title: string; link: string; host: string; snippet: string; category?: string; address?: string; phone?: string };
 export type OrgProfile = {
   name: string; website: string; host: string; category: string; address: string; phone: string; email: string;
-  description: string; image: string; socials: Record<string, string>; sources: string[];
+  description: string; image: string; logo: string; socials: Record<string, string>; sources: string[];
 };
 export type OrgEnv = { OPENROUTER_API_KEY?: string; OPENROUTER_MODEL?: string; SITE_URL?: string };
 
@@ -76,7 +76,7 @@ function meta(html: string, key: string): string {
   return m ? decode(m.match(/content=["']([^"']*)["']/i)?.[1] || '').trim() : '';
 }
 
-type Facts = { name: string; description: string; phone: string; email: string; address: string; image: string; socials: Record<string, string>; text: string[]; pages: string[] };
+type Facts = { name: string; description: string; phone: string; email: string; address: string; image: string; logo: string; socials: Record<string, string>; text: string[]; pages: string[] };
 
 // schema.org Organization / LocalBusiness blocks: the most reliable source of a site's own name, phone and address.
 function readJsonLd(html: string, f: Facts) {
@@ -94,6 +94,7 @@ function readJsonLd(html: string, f: Facts) {
       const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
       f.name ||= s(r.name); f.description ||= s(r.description); f.phone ||= s(r.telephone); f.email ||= s(r.email).replace(/^mailto:/i, '');
       const img = r.logo ?? r.image; f.image ||= s(img) || s((img as Record<string, unknown>)?.url);
+      f.logo ||= s(r.logo) || s((r.logo as Record<string, unknown>)?.url);
       const a = ([] as unknown[]).concat(r.address ?? [])[0];
       if (!f.address && a) f.address = typeof a === 'string' ? a.trim() : ['streetAddress', 'addressLocality', 'addressRegion', 'postalCode', 'addressCountry']
         .map(k => { const v = (a as Record<string, unknown>)[k]; return typeof v === 'string' ? v : s((v as Record<string, unknown>)?.name); }).filter(Boolean).join(', ');
@@ -121,12 +122,32 @@ function readPage(html: string, f: Facts, pageUrl: string) {
   }
   f.name ||= meta(html, 'og:site_name');
   f.description ||= meta(html, 'description') || meta(html, 'og:description');
+  if (!f.logo) f.logo = findLogo(html, pageUrl);
   if (!f.image) { const og = meta(html, 'og:image'); if (og && !/video|\.mp4|\.webm/i.test(og)) try { f.image = new URL(og, pageUrl).href; } catch {} }
   // The footer (contact details live there) and, on About / Contact pages, the main text.
   const footer = html.match(/<footer[\s\S]*?<\/footer>/gi)?.join('\n') || '';
   const main = f.pages.length ? (html.match(/<main[\s\S]*?<\/main>/i)?.[0] || html.match(/<body[\s\S]*<\/body>/i)?.[0] || '') : '';
   for (const part of [footer, main]) { const t = textOf(part); if (t) f.text.push(t.slice(0, 1200)); }
   if (!f.email) f.email = textOf(footer).match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] || '';
+}
+
+// The site's own logo: an <img> marked as the logo in the header, else its largest app / site icon.
+function findLogo(html: string, pageUrl: string): string {
+  const abs = (u: string) => { try { return new URL(decode(u).trim(), pageUrl).href; } catch { return ''; } };
+  const top = html.match(/<header[\s\S]*?<\/header>/i)?.[0] || html.slice(0, 60000);
+  for (const m of top.matchAll(/<img\s[^>]*>/gi)) {
+    const tag = m[0];
+    if (!/logo|brand/i.test(tag)) continue;
+    const src = tag.match(/\s(?:data-src|src)=["']([^"']+)["']/i)?.[1];
+    if (src && !src.startsWith('data:') && !/sprite|placeholder|lazy\.(?:gif|svg)/i.test(src)) return abs(src);
+  }
+  let best = '', size = -1;
+  for (const m of html.matchAll(/<link\s[^>]*rel=["'][^"']*(?:apple-touch-icon|icon)[^"']*["'][^>]*>/gi)) {
+    const href = m[0].match(/href=["']([^"']+)["']/i)?.[1]; if (!href || href.startsWith('data:')) continue;
+    const n = /apple-touch-icon/i.test(m[0]) ? 180 : Number(m[0].match(/sizes=["'](\d+)/i)?.[1] || (/\.svg/i.test(href) ? 512 : 16));
+    if (n > size) { size = n; best = abs(href); }
+  }
+  return best;
 }
 
 // About / Contact pages linked from the home page, same site only.
@@ -146,7 +167,7 @@ function aboutLinks(html: string, base: string): string[] {
 }
 
 async function readWebsite(site: URL): Promise<Facts | null> {
-  const f: Facts = { name: '', description: '', phone: '', email: '', address: '', image: '', socials: {}, text: [], pages: [] };
+  const f: Facts = { name: '', description: '', phone: '', email: '', address: '', image: '', logo: '', socials: {}, text: [], pages: [] };
   const home = await fetchHtml(site.href) || await fetchHtml(site.href.replace('://', '://www.'));
   if (!home) return null;
   readPage(home.html, f, home.url);
@@ -211,7 +232,7 @@ async function orgDetails(site: URL, name: string, country: string, env: OrgEnv,
   const f = await readWebsite(site);
   const profile: OrgProfile = {
     name: f?.name || name || host, website: site.href.replace(/\/$/, ''), host, category: known.category || '', address: f?.address || known.address || '', phone: f?.phone || known.phone || '',
-    email: f?.email || '', description: f?.description || '', image: f?.image || '', socials: f?.socials || {}, sources: f ? ['website'] : [],
+    email: f?.email || '', description: f?.description || '', image: f?.image || '', logo: f?.logo || '', socials: f?.socials || {}, sources: f ? ['website'] : [],
   };
   // Ask the web only for what's still missing; nothing missing → no call at all.
   const missing = (['category', 'address', 'phone', 'email', 'description'] as const).filter(k => !profile[k]);
