@@ -89,6 +89,17 @@ const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
   { key: 'successLooks', multi: true, text: 'What does success look like for you?', options: ['Save time and reduce manual work','Improve decision-making','Increase productivity and capacity','Better customer experience','Reduce costs','Stronger compliance and governance',OTHER_OPTION] },
   { key: 'notes', freeText: true, text: 'Anything else I should know?', placeholder: "Is there anything you'd like to share about your organisation, plans or the challenges you're facing?" },
 ];
+// Step 9: why David asks each question (shown under it).
+const DISCOVERY_WHY: Record<string, string> = {
+  goals: 'Your goals tell me where to focus first, so my research and recommendations work towards what matters most to you.',
+  challenges: 'Knowing what slows you down helps me spot where OI can take work off your team’s plate straight away.',
+  whoUses: 'This helps me size your OI Workforce and plan how I’ll support each person and team.',
+  infoManagement: 'Where your information lives shapes how I’ll connect to it and keep everyone working from the same facts.',
+  tools: 'I work inside the tools you already use, so there’s nothing new for your team to learn.',
+  workTypes: 'This tells me which OI Consultants to recommend and the first pieces of work we can take on together.',
+  successLooks: 'I’ll measure my work against this, so you can see the value I bring in your first 7 days.',
+  notes: 'Plans, deadlines, worries — anything you share helps me tailor your Operational Intelligence Brief.',
+};
 const DEFAULT_HOOK = { driverName: 'Knowledge Capture', question: "How much of your team's best thinking is captured somewhere reusable?", options: [{ text: 'Well captured and reusable', level: 2, why: 'Strong knowledge capture is a real asset.' },{ text: 'Some of it, not consistently', level: 1, why: 'Partial capture is common at this stage.' },{ text: 'Mostly known only by individuals', level: 0, why: 'Knowledge concentrated in individuals is the most common risk at this size.' },{ text: 'Not sure', level: 0, why: 'Worth mapping directly.' }] };
 const INDUSTRY_HOOKS: Record<string, typeof DEFAULT_HOOK> = {
   Banking: { driverName: 'Audit Trail Readiness', question: 'If a regulator asked for the full history behind a recent decision — who approved it, when, and why — how quickly could you produce it?', options: [{ text: 'Within minutes, it\'s all logged', level: 2, why: 'A fast, complete audit trail is a strong foundation.' },{ text: 'We\'d need to pull it together manually', level: 1, why: 'Manual reconstruction is a real regulatory exposure.' },{ text: 'We\'re not sure we could reconstruct it', level: 0, why: 'An unreconstructable decision trail is a compliance finding waiting to happen.' },{ text: 'Not applicable to us', level: 1, why: 'Worth revisiting as obligations evolve.' }] },
@@ -1005,8 +1016,11 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   <input type="text" placeholder="First name" maxLength={30} value={signup.firstName} autoCapitalize="words" onChange={e => { const v = e.target.value; setSignup(s => ({ ...s, firstName: v.charAt(0).toUpperCase() + v.slice(1) })); }} required autoFocus aria-label="First name" />
                   <input type="text" placeholder="Last name" maxLength={30} value={signup.lastName} autoCapitalize="words" onChange={e => { const v = e.target.value; setSignup(s => ({ ...s, lastName: v.charAt(0).toUpperCase() + v.slice(1) })); }} required aria-label="Last name" />
                 </div>
-                <input type="email" placeholder="Email" value={signup.email} onChange={e => setSignup(s => ({ ...s, email: e.target.value }))} required aria-label="Email" />
-                <input type="tel" placeholder="Phone number (optional)" value={signup.phone} onChange={e => setSignup(s => ({ ...s, phone: e.target.value }))} aria-label="Phone number" />
+                {/* Phone and email side by side (phone on the left). */}
+                <div className="oi-meet-form-row">
+                  <input type="tel" placeholder="Phone (optional)" value={signup.phone} onChange={e => setSignup(s => ({ ...s, phone: e.target.value }))} aria-label="Phone number" />
+                  <input type="email" placeholder="Email" value={signup.email} onChange={e => setSignup(s => ({ ...s, email: e.target.value }))} required aria-label="Email" />
+                </div>
                 <button type="submit" className="oi-btn oi-btn-white oi-btn-block" disabled={!signup.firstName.trim() || !signup.lastName.trim() || !signup.email.trim()}>Continue <Ico d={ICONS.arrow} size={16} sw={2} /></button>
               </form>
               <p className="oi-meet-small">I&rsquo;ll generate a secure password for you automatically &mdash; no need to create one.</p>
@@ -1322,7 +1336,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
             {currentDiscQ && (
               // Re-mounts per question so each one animates in; options come one by one (quicker steps when there are many).
               <div className="oi-card oi-narrow" key={discIdx} style={{ '--oi-n': currentDiscQ.freeText ? 1 : currentDiscQ.options.length, '--oi-step': currentDiscQ.freeText ? '0s' : currentDiscQ.options.length > 12 ? '.06s' : '.14s' } as CSSProperties}>
-                {discIdx === 0 && <p className="oi-q-intro">Whilst I&rsquo;m getting to know your company, let me ask you&hellip;</p>}
+                <p className="oi-q-intro">{discIdx === 0 ? <>Whilst I&rsquo;m getting to know your company, let me ask you&hellip;</> : 'A few quick questions so I can prepare for you.'}</p>
                 <div className="oi-q-row">
                   <div className="oi-q-bubble">
                     <div className="oi-q-count">Question {discIdx+1} of {sr.current.activeQuestions.length}</div>
@@ -1330,6 +1344,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                     <p className="oi-q-hint">{currentDiscQ.freeText ? 'Optional, but every detail helps me prepare for you.' : currentDiscQ.multi ? 'You can select a few, or tell me in your own words.' : 'Choose the option that fits best.'}</p>
                   </div>
                 </div>
+                {DISCOVERY_WHY[currentDiscQ.key] && <p className="oi-q-why"><Ico d={ICONS.lightbulb} size={16} /><span><b>Why I&rsquo;m asking:</b> {DISCOVERY_WHY[currentDiscQ.key]}</span></p>}
                 {currentDiscQ.freeText ? (
                   <div>
                     <textarea className="oi-other-input oi-textarea" placeholder={currentDiscQ.placeholder} maxLength={500} value={otherText} onChange={e => setOtherText(e.target.value)} rows={5} />
@@ -1366,7 +1381,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                       const photos = currentDiscQ.key === 'whoUses' ? WHOUSES_PHOTOS[opt] : undefined;
                       const icon = currentDiscQ.key === 'goals' ? GOALS_ICONS[opt] : QUESTION_ICONS[opt] || '';
                       return (
-                        <button key={opt} type="button" style={{ '--oi-i': i } as CSSProperties} className={'oi-opt'+(on?' selected':'')+(opt===OTHER_OPTION?' wide':'')+(photos?' oi-opt-photo-btn':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
+                        <button key={opt} type="button" style={{ '--oi-i': i } as CSSProperties} className={'oi-opt'+(on?' selected':'')+(opt===OTHER_OPTION && (currentDiscQ.options.length-1) % 2 === 0 ? ' wide' : '') /* Other fills the empty slot beside an odd last option */+(photos?' oi-opt-photo-btn':'')} aria-pressed={on} onClick={() => toggleDisc(opt)}>
                           {on ? <span className="oi-opt-check"><Ico d={ICONS.check} size={13} sw={3} /></span>
                             : photos ? <span className={'oi-opt-photos n'+photos.length}>{photos.map(p => <span key={p} className="oi-opt-photo" style={{ backgroundImage:'url('+p+')' }}></span>)}</span>
                             : currentDiscQ.key === 'whoUses' ? <span className="oi-opt-icon"><Ico d={ICONS.people} size={20} /></span>
@@ -1378,8 +1393,9 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
                   </div>
                   {discSel.includes(OTHER_OPTION) && <input className="oi-other-input" type="text" placeholder="Tell me more…" value={otherText} onChange={e => setOtherText(e.target.value)} autoFocus />}
                 </>)}
-                <div className="oi-q-actions" style={{ display:'flex', gap:10, marginTop:14 }}>
-                  <button type="button" className="oi-btn oi-btn-blue" style={{ flex:1 }} disabled={!currentDiscQ.freeText && (discSel.length===0 || discNeedsOther)} onClick={confirmDisc}>{discIdx === sr.current.activeQuestions.length-1 ? 'Continue' : 'Next'} <Ico d={ICONS.arrow} size={16} sw={2} /></button>
+                <div className="oi-q-actions">
+                  <p className="oi-q-privacy"><Ico d={ICONS.shield} size={14} /> Your answers stay private and are only used to prepare your Operational Intelligence Brief.</p>
+                  <button type="button" className="oi-btn oi-btn-blue" disabled={!currentDiscQ.freeText && (discSel.length===0 || discNeedsOther)} onClick={confirmDisc}>{discIdx === sr.current.activeQuestions.length-1 ? 'Continue' : 'Next'} <Ico d={ICONS.arrow} size={16} sw={2} /></button>
                 </div>
               </div>
             )}
