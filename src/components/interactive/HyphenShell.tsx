@@ -74,18 +74,13 @@ export const SECTIONS: Section[] = [
     { t: 'Communications', i: 'msgs', kids: [{ t: 'Chat', i: 'msg' }, { t: 'Calls', i: 'phone' }, { t: 'WhatsApp', i: 'msgc' }, { t: 'Email', i: 'mail' }, { t: 'Teams', i: 'usersr' }] },
     { t: 'Information Hub', i: 'book' },
   ] },
-  { label: 'Organisation', items: [{ t: 'People', i: 'users' }, { t: 'Marketplace', i: 'store' }, { t: 'OI Consultants', i: 'bot' }, { t: 'Workflows', i: 'flow' }, { t: 'Reports', i: 'file' }] },
-  { label: 'Hyphen CRM', items: [
-    { t: 'Hyphen Workspace', i: 'brief' }, { t: 'Hyphen People', i: 'bldg' }, { t: 'Time & Attendance', i: 'clock' }, { t: 'Payroll', i: 'cash' }, { t: 'Talent', i: 'grad' },
-    { t: 'CRM', i: 'hand' }, { t: 'Sales', i: 'cart' }, { t: 'Hyphen Projects', i: 'kanban' }, { t: 'Hyphen Reports', i: 'chart' },
-  ] },
-  { label: 'hyphenOne', items: [{ t: 'Conversations', i: 'msgs' }] },
+  { label: 'Organisation', items: [{ t: 'People', i: 'users' }] },
   { label: 'System', items: [{ t: 'Integrations', i: 'plug' }, { t: 'Wallet', i: 'wallet' }, { t: 'Settings', i: 'gear' }] },
 ];
 // What each sidebar entry opens: 'My Work' is the Work page already built in step 5; the rest are the static pages.
 export const tabKey = (t: string) => (t === 'My Work' ? 'Work' : t);
 
-export function HxSidebar({ tab, onTab, collapsed, onCollapse, logo, name, org }: { tab: string; onTab: (k: string) => void; collapsed: boolean; onCollapse: () => void; logo: string; name: string; org: string }) {
+export function HxSidebar({ tab, onTab, collapsed, onCollapse, logo, name, userName, photo, org }: { tab: string; onTab: (k: string) => void; collapsed: boolean; onCollapse: () => void; logo: string; name: string; userName?: string; photo?: string; org: string }) {
   const [shut, setShut] = useState<Record<string, boolean>>({});
   const [comm, setComm] = useState(false);
   const btn = (it: Item, sub = false) => {
@@ -109,17 +104,17 @@ export function HxSidebar({ tab, onTab, collapsed, onCollapse, logo, name, org }
           </div>
         ))}
       </div>
-      <div className="hx-user"><span className="av">{name}</span><div><b>{org}</b><small>Demo workspace</small></div></div>
+      <div className="hx-user"><span className="av">{photo ? <img src={photo} alt="" /> : name}</span><div><b>{userName || org}</b><small>{userName ? org : 'Demo workspace'}</small></div></div>
     </nav>
   );
 }
 
-export function HxTopBar({ org, initials, userName, onToggle, onSearch, bleed }: { org: string; initials: string; userName: string; onToggle: () => void; onSearch: (q: string) => void; bleed?: boolean }) {
+export function HxTopBar({ org, initials, userName, photo, onToggle, onSearch, bleed }: { org: string; initials: string; userName: string; photo?: string; onToggle: () => void; onSearch: (q: string) => void; bleed?: boolean }) {
   return (
     <div className={'hx hx-top' + (bleed ? ' bleed' : '')}>
       <div className="hx-topr"><button type="button" className="hx-ib" onClick={onToggle} aria-label="Toggle sidebar"><Ic n="panel" s={16} /></button><span className="hx-ws">{org}<Ic n="down" s={13} /></span></div>
       <label className="hx-srch"><Ic n="search" s={14} /><input type="search" placeholder="Search across conversations, projects, tasks, people…" aria-label="Search or ask David" onKeyDown={e => { const el = e.target as HTMLInputElement; const v = el.value.trim(); if (e.key === 'Enter' && v) { el.value = ''; onSearch(v); } }} /><kbd>⌘K</kbd></label>
-      <div className="hx-topr"><span className="hx-ib"><Ic n="bell" s={16} /></span><span className="hx-ib"><Ic n="help" s={16} /></span><span className="hx-me"><i>{initials}</i><b>{userName}</b></span></div>
+      <div className="hx-topr"><span className="hx-ib"><Ic n="bell" s={16} /></span><span className="hx-ib"><Ic n="help" s={16} /></span><span className="hx-me"><i>{photo ? <img src={photo} alt="" /> : initials}</i><b>{userName}</b></span></div>
     </div>
   );
 }

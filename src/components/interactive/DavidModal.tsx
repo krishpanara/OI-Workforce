@@ -62,6 +62,8 @@ const CONSULTANT_PHOTOS: Record<string, string> = {
 const AVATAR_NAMES = ['James Whitfield','Priya Sharma','Kwame Asante','Sarah Mitchell','Kofi Boateng','Chidinma Okafor'];
 const PERSONAL_OI_PHOTO = IMAGES.avatarConsult1;
 const DAVID_PHOTO = IMAGES.avatarConsult2;
+// Profile photo for the signed-up user in the step 5 top bar and sidebar.
+const USER_PHOTO = IMAGES.avatarConsult8;
 
 const INDUSTRY_PROFILES: Record<string, { depts: string[] }> = {
   Banking: { depts: ['Operations','Risk & Compliance','Finance','Customer Service','Credit'] },
@@ -965,9 +967,13 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   // The header shows five step numbers at a time, sliding so the current step sits in the middle (two either side).
   const STEP_WIN = 5, maxWin = STEP_LABELS.length - STEP_WIN;
   useEffect(() => { setStepWin(Math.max(0, Math.min(stepNum - 3, maxWin))); }, [stepNum, maxWin]);
-  const userInitials = initialsOf(sr.current.name === 'there' ? '' : sr.current.name);
+  // The name typed in step 1 (falls back to the form fields if they skipped ahead with the step numbers).
+  const userFirst = (sr.current.name && sr.current.name !== 'there' ? sr.current.name : signup.firstName).trim();
+  const userLast = (sr.current.lastName || signup.lastName).trim();
+  const userFullName = [userFirst, userLast].filter(Boolean).join(' ');
+  const userInitials = userFullName ? initialsOf(userFullName) : '';
   // Step 5 top bar (same on every page): the search box still hands the question to David.
-  const topBar = (bleed: boolean) => <HxTopBar bleed={bleed} org={biz?.name || 'Your organisation'} initials={userInitials || 'ME'} userName={[sr.current.name === 'there' ? '' : sr.current.name, sr.current.lastName].filter(Boolean).join(' ') || 'You'} onToggle={() => setShellCollapsed(c => !c)} onSearch={q => { setShellTab('My OI'); sendChat(q); }} />;
+  const topBar = (bleed: boolean) => <HxTopBar bleed={bleed} org={biz?.name || 'Your organisation'} initials={userInitials || 'ME'} photo={USER_PHOTO} userName={userFullName || 'You'} onToggle={() => setShellCollapsed(c => !c)} onSearch={q => { setShellTab('My OI'); sendChat(q); }} />;
   function sevenDayRange(): string {
     const start = new Date(); const end = new Date(); end.setDate(end.getDate()+6);
     const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -1124,7 +1130,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           {/* 5 · My OI (Demo) */}
           <div className={'david-screen oi-chat-screen'+(sc('chat')?' active':'')} data-screen="chat">
             <div className="oi-shell">
-              <HxSidebar tab={shellTab} onTab={setShellTab} collapsed={shellCollapsed} onCollapse={() => setShellCollapsed(c => !c)} logo={IMAGES.logo} name={userInitials || 'ME'} org={biz?.name || 'Your organisation'} />
+              <HxSidebar tab={shellTab} onTab={setShellTab} collapsed={shellCollapsed} onCollapse={() => setShellCollapsed(c => !c)} logo={IMAGES.logo} name={userInitials || 'ME'} userName={userFullName} photo={USER_PHOTO} org={biz?.name || 'Your organisation'} />
               {shellTab === 'Work' && (
                 <div className="oi-shell-main">
                   {topBar(true)}

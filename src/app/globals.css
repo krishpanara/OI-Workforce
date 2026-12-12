@@ -2291,3 +2291,7 @@
 .hx-setnav .hx-lbl{ padding-left:8px; } .hx-setnav .hx-item{ font-size:12px; }
 .hx-note{ margin:14px 0 0; font-size:11px; color:#8A98A2; text-align:center; }
 @media (max-width:760px){ .hx-side{ display:none; } }
+
+/* Step 5: user's profile photo in the top bar and sidebar. */
+.hx-me i, .hx-user .av{ overflow:hidden; }
+.hx-me i img, .hx-user .av img{ width:100%; height:100%; object-fit:cover; display:block; }
