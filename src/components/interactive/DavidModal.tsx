@@ -432,9 +432,9 @@ function oiAppLink(email: string, password: string): string {
   return OI_APP_URL.split('#')[0] + '#' + new URLSearchParams({ username: email, password });
 }
 const STEP_LABELS = ['Meet','Play with','We create','Choose role','My OI (Demo)','Imagine if','Work together','Tell us','Quick questions','Your report','Welcome'];
-const TRANSIENT_SCREENS = new Set(['play-intro', 'connecting', 'loading']);
+const TRANSIENT_SCREENS = new Set(['play-intro', 'play-ask', 'connecting', 'loading']);
 const SCREEN_STEP: Record<string, number> = {
-  intro: 1, 'play-intro': 2, industry: 2, 'business-intro': 3, role: 4, connecting: 5, chat: 5, moment: 6, offer: 7, arrange: 7,
+  intro: 1, 'play-intro': 2, industry: 2, 'play-ask': 3, 'business-intro': 3, role: 4, connecting: 5, chat: 5, moment: 6, offer: 7, arrange: 7,
   company: 8, discovery: 9, report: 10, 'capacity-report': 10,
   welcome: 11,
 };
@@ -623,14 +623,16 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
     sr.current.email = signup.email.trim();
     sr.current.phone = signup.phone.trim();
     sr.current.password = genPassword();
-    // A short welcome screen first, then the industry pictures (unless they've already jumped elsewhere).
+    // A short welcome screen (5 s), then the industry pictures — unless they've already jumped elsewhere.
     nav('play-intro');
-    later(() => { if (screenRef.current === 'play-intro') nav('industry'); }, 5500);
+    later(() => { if (screenRef.current === 'play-intro') nav('industry'); }, 5000);
   }
   function pickIndustry(ind: string) {
     setSelIndustry(ind);
     sr.current.industry = ind; sr.current.mockBusiness = MOCK_BUSINESSES[ind] || MOCK_BUSINESSES['Professional Services'];
-    later(() => nav('business-intro'), 320);
+    // "Let's play, <name>." for 3 s, then step 3.
+    later(() => nav('play-ask'), 320);
+    later(() => { if (screenRef.current === 'play-ask') nav('business-intro'); }, 320 + 3000);
   }
   function pickPosition(pos: string) {
     setSelRole(pos);
@@ -1009,8 +1011,8 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
               <img className="oi-meet-photo" src={PERSONAL_OI_PHOTO} alt="Your Personal OI" />
               <h3>Hi, I&rsquo;m your Personal OI.</h3>
               <p className="oi-meet-tag">Your Organisational Intelligence partner &mdash; I learn how your organisation works and help your team get more done.</p>
-              <p>Great to meet you.<br />Let&rsquo;s explore what I can do together.</p>
-              <p className="oi-meet-ask">Let&rsquo;s get you set up.</p>
+              <p>Let&rsquo;s explore what We can do together.</p>
+              <p className="oi-meet-ask">Let me grab some information .</p>
               <form className="oi-meet-form" onSubmit={e => { e.preventDefault(); submitSignup(); }}>
                 <div className="oi-meet-form-row">
                   <input type="text" placeholder="First name" maxLength={30} value={signup.firstName} autoCapitalize="words" onChange={e => { const v = e.target.value; setSignup(s => ({ ...s, firstName: v.charAt(0).toUpperCase() + v.slice(1) })); }} required autoFocus aria-label="First name" />
@@ -1029,17 +1031,26 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
 
           {/* 2a · Let's play: a short welcome before the industry pictures */}
           <div className={'david-screen oi-screen oi-center'+(sc('play-intro')?' active':'')} data-screen="play-intro">
+            <div className="oi-play-intro oi-play-welcome">
+              <h3>Welcome to OI Workforce!</h3>
+              <p>You&rsquo;re now inside your company&rsquo;s full My OI experience. Take a look around, explore and discover what you can do.</p>
+              <p>Go ahead, click around, experiment with the tools and have some fun exploring!</p>
+            </div>
+          </div>
+
+          {/* 2b · Let's play: asks which kind of organisation, just before the industry pictures */}
+          <div className={'david-screen oi-screen oi-center'+(sc('play-ask')?' active':'')} data-screen="play-ask">
             <div className="oi-play-intro">
               <h3>Let&rsquo;s play, {sr.current.name || 'there'}.</h3>
-              <p>I&rsquo;ll build you a realistic organisation, so you can see exactly how I&rsquo;d work alongside you.</p>
+              <p>What type of organisation would you like to play with?</p>
             </div>
           </div>
 
           {/* 2 · Play with */}
           <div className={'david-screen oi-screen'+(sc('industry')?' active':'')} data-screen="industry">
             <div className="oi-head">
-              <h3>Let&rsquo;s play, {sr.current.name || 'there'}.</h3>
-              <p>What type of organisation would you like to play with?</p>
+              <h3>Do you want to know how this software works?</h3>
+              <p>Let me set up a demo for you.</p>
             </div>
             <div className="oi-industry-grid">
               {industryTiles.map(ind => (
@@ -1108,7 +1119,6 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
 
           {/* 5 · My OI (Demo) */}
           <div className={'david-screen oi-chat-screen'+(sc('chat')?' active':'')} data-screen="chat">
-            <div className="oi-chat-intro"><b>Let&rsquo;s play &mdash; Welcome to My OI.</b> You&rsquo;re now in the full My OI experience, using {biz?.name || 'your demo organisation'}.</div>
             <div className="oi-shell">
               <nav className="oi-shell-side" aria-label="My OI sections">
                 <img className="oi-shell-logo" src={IMAGES.logo} alt="" />

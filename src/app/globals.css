@@ -2086,3 +2086,60 @@
   @media (max-width:600px){ .oi-panel.oi-panel [data-screen="discovery"] > .oi-card > .oi-opt-grid-icons{ grid-template-columns:repeat(3, minmax(0, 1fr)); flex:none; grid-auto-rows:auto; } }
   .oi-panel.oi-panel [data-screen="discovery"] > .oi-card > .oi-opt-grid:not(.oi-opt-grid-icons):not(.oi-opt-grid-icons + .oi-opt-grid):not(.oi-opt-grid-photo){ grid-auto-rows:minmax(40px, 84px); }
   @media (max-width:600px){ .oi-panel.oi-panel [data-screen="discovery"] > .oi-card > .oi-opt-grid:not(.oi-opt-grid-icons):not(.oi-opt-grid-icons + .oi-opt-grid):not(.oi-opt-grid-photo){ grid-auto-rows:auto; } }
+
+  /* Step 1: everything arrives one piece at a time (photo, greeting, lines, form fields, button, note). */
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-photo{ animation:oiMeetPop 1s cubic-bezier(.22,.8,.3,1) .1s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-card h3{ animation:oiTitleIn .9s cubic-bezier(.22,.8,.3,1) .6s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-card > p.oi-meet-tag{ animation:oiDescIn 1.1s cubic-bezier(.22,.8,.3,1) 1.1s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-card > p:not(.oi-meet-tag):not(.oi-meet-ask):not(.oi-meet-small){ animation:oiDescIn 1.1s cubic-bezier(.22,.8,.3,1) 1.6s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-card > p.oi-meet-ask{ animation:oiDescIn 1.1s cubic-bezier(.22,.8,.3,1) 2.1s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-form > .oi-meet-form-row:nth-child(1){ animation:oiItemIn .9s cubic-bezier(.22,.8,.3,1) 2.6s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-form > .oi-meet-form-row:nth-of-type(2){ animation:oiItemIn .9s cubic-bezier(.22,.8,.3,1) 2.95s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-form > .oi-btn{ animation:oiItemIn .9s cubic-bezier(.22,.8,.3,1) 3.3s both; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] .oi-meet-card > p.oi-meet-small{ animation:oiDescIn 1s cubic-bezier(.22,.8,.3,1) 3.7s both; }
+  @keyframes oiMeetPop{ from{ opacity:0; transform:scale(.7); } 70%{ opacity:1; transform:scale(1.04); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .oi-panel.oi-panel .david-screen.active.active[data-screen="intro"] :is(.oi-meet-photo, .oi-meet-card h3, .oi-meet-card > p, .oi-meet-form > *){ animation:none; } }
+
+  /* Every screen fills the whole popup, so the background never stops halfway with white underneath. */
+  .oi-panel.oi-panel .david-body > .oi-screen.active{ min-height:100%; box-sizing:border-box; }
+
+  /* Step 2: the industry tiles grow to fill the popup instead of leaving empty space above and below. */
+  @media (min-width:601px){
+    .oi-panel.oi-panel .david-body > .oi-screen.active[data-screen="industry"]{ height:100%; display:flex; flex-direction:column; justify-content:flex-start; padding-top:clamp(18px, 3.5vh, 34px); padding-bottom:clamp(14px, 2.5vh, 26px); }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-head{ flex:none; margin-bottom:clamp(12px, 2.2vh, 22px); }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-industry-grid{ flex:1 1 auto; min-height:0; grid-template-rows:repeat(2, minmax(0, 1fr)); gap:14px; max-width:none; }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-industry-tile{ display:flex; flex-direction:column; min-height:0; }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-industry-photo{ flex:1 1 auto; height:auto; min-height:64px; }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-industry-label{ flex:none; box-sizing:border-box; height:58px; padding:0 12px; gap:9px; font-size:13.5px; line-height:1.25; }
+    .oi-panel.oi-panel [data-screen="industry"] :is(.oi-link-btn, .oi-chip-grid){ flex:none; }
+    .oi-panel.oi-panel [data-screen="industry"] .oi-link-btn{ margin-top:clamp(10px, 2vh, 18px); }
+  }
+
+  /* Step 2 "More industries": the extra buttons pop in straight away with a quick ripple. */
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="industry"] .oi-chip-grid > .oi-chip{ animation:oiItemIn .45s cubic-bezier(.22,.8,.3,1) calc(var(--oi-i, 0) * .05s) backwards; }
+
+  /* Welcome screen before step 2: heading, then each line in turn. */
+  .oi-play-welcome{ max-width:600px; }
+  .oi-play-welcome p + p{ margin-top:16px; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome h3{ animation:oiTitleIn 1.2s cubic-bezier(.22,.8,.3,1) .3s backwards; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome p:nth-of-type(1){ animation:oiDescIn 1.4s cubic-bezier(.22,.8,.3,1) 1.5s backwards; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome p:nth-of-type(2){ animation:oiDescIn 1.4s cubic-bezier(.22,.8,.3,1) 3.3s backwards; }
+  @media (prefers-reduced-motion: reduce){ .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome > *{ animation:none; } }
+
+  /* "Let's play, <name>." screen between the welcome screen and the industry pictures. */
+  .oi-panel .oi-screen.active[data-screen="play-ask"]{ min-height:420px; display:flex; align-items:center; justify-content:center; padding:40px; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-ask"] .oi-play-intro h3{ animation:oiTitleIn 1.2s cubic-bezier(.22,.8,.3,1) .3s backwards; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-ask"] .oi-play-intro p{ animation:oiDescIn 1.4s cubic-bezier(.22,.8,.3,1) 1.5s backwards; }
+  @media (prefers-reduced-motion: reduce){ .oi-panel.oi-panel .david-screen.active.active[data-screen="play-ask"] .oi-play-intro > *{ animation:none; } }
+
+  /* The welcome screen is now 5 s long, so its lines come in a little sooner. */
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome h3{ animation-delay:.2s; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome p:nth-of-type(1){ animation-delay:1s; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-intro"] .oi-play-welcome p:nth-of-type(2){ animation-delay:2s; }
+  .oi-panel.oi-panel .david-screen.active.active[data-screen="play-ask"] .oi-play-intro p{ animation-delay:.9s; }
+
+  /* Step 3: the "completely fictional / can't break anything" note is bigger so it stands out. */
+  .oi-panel.oi-panel [data-screen="business-intro"] .oi-biz-note{ font-family:'Manrope',sans-serif; font-size:clamp(15px, 2.3vh, 18px); font-weight:600; color:var(--blue); line-height:1.45; padding:14px 22px 18px; }
+  .oi-panel.oi-panel [data-screen="business-intro"] .oi-biz-note strong{ font-size:clamp(18px, 2.9vh, 23px); font-weight:800; color:var(--navy); margin-top:6px; }
+  .oi-panel.oi-panel [data-screen="business-intro"] .oi-biz-photo{ height:clamp(100px, 20vh, 220px); }
+  @media (max-height:760px) and (min-width:601px){ .oi-panel.oi-panel .david-body > .oi-screen.active[data-screen="business-intro"]{ padding-bottom:16px; } }
