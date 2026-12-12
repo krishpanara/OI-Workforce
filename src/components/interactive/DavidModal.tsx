@@ -7,6 +7,8 @@ import { fetchIndustryTypes, fetchRoleCatalog, type IndustryType } from '@/lib/h
 import { IMAGES } from '@/lib/images';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { ShellPage } from './ShellPages';
+import { HxSidebar, HxTopBar } from './HyphenShell';
+import { HyphenPage, isFlush } from './HyphenPages';
 import { buildShellData } from './shellData';
 import { answerFromData, suggestFromData } from './davidAnswers';
 
@@ -420,7 +422,6 @@ function BrandLogo({ name }: { name: string }) {
   const parts = BRAND_PATHS[name]; if (!parts) return null;
   return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">{parts.map(([fill, d], i) => <path key={i} fill={fill} d={d} />)}</svg>;
 }
-const SHELL_NAV: [string, string][] = [['My OI', ICONS.myoi],['Projects', ICONS.folder],['Work', ICONS.briefcase],['Documents', ICONS.file],['People', ICONS.people],['Meetings', ICONS.calendar],['Knowledge Bank', ICONS.book],['More', ICONS.more]];
 
 // Where "Complete and start" on the last step takes them: their new OI. Set at build time (it's baked into the page).
 const OI_APP_URL = process.env.NEXT_PUBLIC_OI_APP_URL || 'https://hyphenconnect.oiworkforce.com/my-oi/new-design';
@@ -473,6 +474,7 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const [apiIndustries, setApiIndustries] = useState<IndustryType[]>([]);
   const [apiRoles, setApiRoles] = useState<string[]>([]);
   const [chatMsgs, setChatMsgs] = useState<ChatMsg[]>([]);
+  const [shellCollapsed, setShellCollapsed] = useState(false); // step 5 sidebar: icon-only or full width
   const [shellTab, setShellTab] = useState('My OI'); // step 5 sidebar: which section of the demo My OI is showing
   const [continueVisible, setContinueVisible] = useState(false);
   const [askLocked, setAskLocked] = useState(false);
@@ -964,6 +966,8 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
   const STEP_WIN = 5, maxWin = STEP_LABELS.length - STEP_WIN;
   useEffect(() => { setStepWin(Math.max(0, Math.min(stepNum - 3, maxWin))); }, [stepNum, maxWin]);
   const userInitials = initialsOf(sr.current.name === 'there' ? '' : sr.current.name);
+  // Step 5 top bar (same on every page): the search box still hands the question to David.
+  const topBar = (bleed: boolean) => <HxTopBar bleed={bleed} org={biz?.name || 'Your organisation'} initials={userInitials || 'ME'} userName={[sr.current.name === 'there' ? '' : sr.current.name, sr.current.lastName].filter(Boolean).join(' ') || 'You'} onToggle={() => setShellCollapsed(c => !c)} onSearch={q => { setShellTab('My OI'); sendChat(q); }} />;
   function sevenDayRange(): string {
     const start = new Date(); const end = new Date(); end.setDate(end.getDate()+6);
     const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
@@ -1120,29 +1124,22 @@ export default function DavidModal({ isOpen, onClose }: { isOpen: boolean; onClo
           {/* 5 · My OI (Demo) */}
           <div className={'david-screen oi-chat-screen'+(sc('chat')?' active':'')} data-screen="chat">
             <div className="oi-shell">
-              <nav className="oi-shell-side" aria-label="My OI sections">
-                <img className="oi-shell-logo" src={IMAGES.logo} alt="" />
-                {SHELL_NAV.map(([label, icon]) => <button type="button" key={label} className={'oi-shell-nav'+(shellTab===label?' active':'')} aria-current={shellTab===label ? 'page' : undefined} onClick={() => setShellTab(label)}><Ico d={icon} size={15} />{label}</button>)}
-              </nav>
-              {shellTab !== 'My OI' && (
+              <HxSidebar tab={shellTab} onTab={setShellTab} collapsed={shellCollapsed} onCollapse={() => setShellCollapsed(c => !c)} logo={IMAGES.logo} name={userInitials || 'ME'} org={biz?.name || 'Your organisation'} />
+              {shellTab === 'Work' && (
                 <div className="oi-shell-main">
-                  <div className="oi-shell-top">
-                    <label className="oi-shell-search"><Ico d={ICONS.search} size={14} /><input type="search" placeholder="Search or ask David about people, projects, meetings…" aria-label="Search or ask David" onKeyDown={e => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === 'Enter' && v) { (e.target as HTMLInputElement).value = ''; setShellTab('My OI'); sendChat(v); } }} /></label>
-                    <span className="oi-shell-ico"><Ico d={ICONS.bell} size={16} /></span>
-                    <span className="oi-shell-ico"><Ico d={ICONS.gear} size={16} /></span>
-                    <span className="oi-shell-me">{userInitials}</span>
-                  </div>
+                  {topBar(true)}
                   <ShellPage tab={shellTab} data={currentShellData()} />
+                </div>
+              )}
+              {shellTab !== 'My OI' && shellTab !== 'Work' && (
+                <div className="hx hx-main">
+                  {topBar(false)}
+                  <div className={'hx-body' + (isFlush(shellTab) ? ' flush' : '')}><HyphenPage tab={shellTab} /></div>
                 </div>
               )}
               {/* My OI stays mounted (hidden) while another section is open, so the chat and voice keep their state. */}
               <div className="oi-shell-main" hidden={shellTab !== 'My OI'}>
-                <div className="oi-shell-top">
-                  <label className="oi-shell-search"><Ico d={ICONS.search} size={14} /><input type="search" placeholder="Search or ask David about people, projects, meetings…" aria-label="Search or ask David" onKeyDown={e => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === 'Enter' && v) { (e.target as HTMLInputElement).value = ''; setShellTab('My OI'); sendChat(v); } }} /></label>
-                  <span className="oi-shell-ico"><Ico d={ICONS.bell} size={16} /></span>
-                  <span className="oi-shell-ico"><Ico d={ICONS.gear} size={16} /></span>
-                  <span className="oi-shell-me">{userInitials}</span>
-                </div>
+                {topBar(true)}
                 <div className="oi-david-card" style={{ backgroundImage: 'linear-gradient(100deg, rgba(11,30,63,.92) 0%, rgba(11,30,63,.7) 32%, rgba(11,30,63,.15) 62%, rgba(11,30,63,.35) 100%), '+industryPhotoCss(sr.current.industry) }}>
                   <img src={DAVID_PHOTO} alt="David, your Executive OI" />
                   <div className="oi-david-text">
